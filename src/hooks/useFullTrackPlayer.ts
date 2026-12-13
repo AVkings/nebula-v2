@@ -5,6 +5,14 @@ import {
   prefetchTrackStream,
   resolveFullTrackStream,
 } from '../services/nimbusMusicClient';
+import {
+  playTrackViaSpotifyConnect,
+  pauseSpotifyConnect,
+  seekSpotifyConnect,
+  setSpotifyConnectVolume,
+  subscribeSpotifyConnect,
+  toggleSpotifyConnectPlayback,
+} from '../services/spotifyConnectPlayer';
 import type { SpotifyTrack } from '../types/nimbus';
 
 interface YTPlayerInstance {
@@ -48,10 +56,11 @@ export type StreamProvider =
   | 'audius'
   | 'itunes'
   | 'spotify-preview'
+  | 'spotify-connect'
   | 'synth'
   | 'audio';
 
-type AudioBackendKind = 'youtube' | 'audio' | 'cozy';
+type AudioBackendKind = 'youtube' | 'audio' | 'cozy' | 'spotify';
 
 function detectProviderFromUrl(
   url: string | null | undefined,
@@ -94,6 +103,7 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
   const volumeRef = useRef(0.75);
   const playbackRateRef = useRef(1);
   const playAttemptIdRef = useRef(0);
+  const spotifyAdPausedRef = useRef(false);
 
   const onEndedRef = useRef(onTrackEnded);
   onEndedRef.current = onTrackEnded;
@@ -350,7 +360,7 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
       if (idx === 0) {
         const directUrl =
           track.streamUrl ||
-          getCachedTrackStream(track.name, track.artists[0] || '')?.streamUrl ||
+          getCachedTrackStream(track.name, track.artists[0] || '', track.durationMs)?.streamUrl ||
           track.previewUrl;
         if (directUrl && preloadedAudioRef.current?.url !== directUrl) {
           const audio = new Audio();
@@ -361,6 +371,24 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
         }
       }
     });
+  }, []);
+
+  // Spotify Connect state sync (only applies while the Spotify backend is active)
+  useEffect(() => {
+    const unsubscribe = subscribeSpotifyConnect((state) => {
+      if (audioBackendRef.current !== 'spotify') return;
+      if (state.ended) {
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+        onEndedRef.current();
+        return;
+      }
+      isPlayingRef.current = state.isPlaying;
+      setIsPlaying(state.isPlaying);
+      setProgressMs(state.positionMs);
+      if (state.durationMs > 0) setDurationMs(state.durationMs);
+    });
+    return unsubscribe;
   }, []);
 
   // Poll progress cleanly for all playback modes
@@ -410,12 +438,33 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
         return;
       }
 
+      // Spotify backend first: when the user is connected (Premium), play the
+      // full song through Spotify Connect so it streams from Spotify with no
+      // ads and the listen records on their own Spotify account.
+      try {
+        const viaSpotify = await playTrackViaSpotifyConnect(track);
+        if (attemptId !== playAttemptIdRef.current) return;
+        if (viaSpotify) {
+          stopHtmlAudio();
+          stopYouTubeIfActive();
+          audioBackendRef.current = 'spotify';
+          activeModeRef.current = 'full';
+          setSourceMode('full');
+          setStreamProvider('spotify-connect');
+          isPlayingRef.current = true;
+          setIsPlaying(true);
+          return;
+        }
+      } catch {
+        // Fall through to regular stream resolution
+      }
+
       // Warm YouTube IFrame API quietly in background so future YouTube transitions are instant
       if (!ytReadyRef.current) {
         void ensureYouTubePlayer();
       }
 
-      const cached = getCachedTrackStream(track.name, track.artists[0] || '');
+      const cached = getCachedTrackStream(track.name, track.artists[0] || '', track.durationMs);
       let videoIds: string[] = track.youtubeVideoId
         ? [track.youtubeVideoId]
         : cached?.videoIds ?? [];
@@ -433,13 +482,17 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
         resolvedStream = null;
       }
 
-      if (videoIds.length === 0 && !resolvedStream) {
+      // Always try to resolve a direct ad-free audio stream (Audius /
+      // JioSaavn / preview files) before falling back to YouTube, so no
+      // listener — Premium or free — ever hears an ad.
+      if (!resolvedStream) {
         try {
           const data = await resolveFullTrackStream(
             track.name,
             track.artists[0] || '',
+            track.durationMs,
           );
-          videoIds = data.videoIds;
+          if (data.videoIds.length > 0) videoIds = data.videoIds;
           if (!resolvedStream && data.streamUrl) {
             resolvedStream = data.streamUrl;
           }
@@ -464,8 +517,16 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
       }
 
       if (videoIds.length > 0) {
-        const player = await ensureYouTubePlayer();
+        let player = await ensureYouTubePlayer();
         if (attemptId !== playAttemptIdRef.current) return;
+        if (!player) {
+          // YouTube IFrame API can be slow on first load; one retry before
+          // ever falling back to the 30s preview clip.
+          await new Promise((r) => window.setTimeout(r, 900));
+          if (attemptId !== playAttemptIdRef.current) return;
+          player = await ensureYouTubePlayer();
+          if (attemptId !== playAttemptIdRef.current) return;
+        }
 
         if (player) {
           stopHtmlAudio();
@@ -497,6 +558,10 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
 
   const togglePlay = useCallback(async () => {
     const backend = audioBackendRef.current;
+    if (backend === 'spotify') {
+      void toggleSpotifyConnectPlayback();
+      return;
+    }
     if (backend === 'youtube' && ytPlayerRef.current && ytReadyRef.current) {
       if (isPlayingRef.current) {
         ytPlayerRef.current.pauseVideo();
@@ -537,7 +602,9 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
   const seek = useCallback((ms: number) => {
     setProgressMs(ms);
     const backend = audioBackendRef.current;
-    if (backend === 'youtube' && ytPlayerRef.current && ytReadyRef.current) {
+    if (backend === 'spotify') {
+      void seekSpotifyConnect(ms);
+    } else if (backend === 'youtube' && ytPlayerRef.current && ytReadyRef.current) {
       ytPlayerRef.current.seekTo(ms / 1000, true);
     } else if (backend === 'audio' && htmlAudioRef.current) {
       htmlAudioRef.current.currentTime = ms / 1000;
@@ -549,6 +616,9 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
     volumeRef.current = clamped;
     setVolumeState(clamped);
 
+    if (audioBackendRef.current === 'spotify') {
+      void setSpotifyConnectVolume(clamped);
+    }
     if (ytPlayerRef.current && ytReadyRef.current) {
       ytPlayerRef.current.setVolume(Math.round(clamped * 100));
     }
@@ -561,6 +631,17 @@ export function useFullTrackPlayer(onTrackEnded: () => void) {
   }, []);
 
   const setMutedForAd = useCallback((muted: boolean) => {
+    if (audioBackendRef.current === 'spotify') {
+      // Spotify Connect streams carry no ads; just pause/resume as the bridge.
+      if (muted && !spotifyAdPausedRef.current) {
+        spotifyAdPausedRef.current = true;
+        void pauseSpotifyConnect();
+      } else if (!muted && spotifyAdPausedRef.current) {
+        spotifyAdPausedRef.current = false;
+        void toggleSpotifyConnectPlayback();
+      }
+      return;
+    }
     if (ytPlayerRef.current && ytReadyRef.current) {
       if (muted) ytPlayerRef.current.mute();
       else ytPlayerRef.current.unMute();

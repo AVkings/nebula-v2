@@ -1,14 +1,14 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Cloud, Play } from 'lucide-react';
+import { Music2, Play } from 'lucide-react';
 import type {
   CustomPlaylist,
   SearchScope,
   SpotifyPlaylist,
   SpotifyTrack,
 } from '../types/nimbus';
-import { CLOUD_SPRING, CloudCard } from '../components/cloud/CloudPrimitives';
 import { TrackListTable } from '../components/TrackListTable';
+import { cleanOwner } from '../utils/sourceLabel';
 
 interface SearchPageProps {
   query: string;
@@ -37,9 +37,9 @@ interface SearchPageProps {
 }
 
 const SEARCH_SCOPES: Array<{ id: SearchScope; label: string }> = [
-  { id: 'all', label: 'All Versions' },
-  { id: 'creators', label: 'Covers, Edits & Remixes' },
-  { id: 'official', label: 'Official Releases' },
+  { id: 'all', label: 'All' },
+  { id: 'creators', label: 'Covers, edits & remixes' },
+  { id: 'official', label: 'Official releases' },
 ];
 
 const VERSION_MODIFIERS = [
@@ -53,12 +53,12 @@ const VERSION_MODIFIERS = [
 ];
 
 const DISCOVERY_MOODS = [
-  { title: 'Lo-Fi Clouds', query: 'lofi chill beats', gradient: 'from-[#DDF2FF] to-[#B8E6FF]' },
-  { title: 'Slowed + Reverb', query: 'slowed reverb chill edit', gradient: 'from-[#E4F7FF] to-[#C6ECFF]' },
-  { title: 'Indie Covers', query: 'acoustic indie song cover', gradient: 'from-[#EDF9FF] to-[#CBEBFF]' },
-  { title: 'Fan Remixes', query: 'electronic chill remix edit', gradient: 'from-[#E0F4FF] to-[#BDE8FF]' },
-  { title: 'Piano Recreations', query: 'piano cover soundtrack', gradient: 'from-[#EAF8FF] to-[#D1F0FF]' },
-  { title: 'Daylight Pop', query: 'top pop hits', gradient: 'from-[#E3F5FF] to-[#C3EAFF]' },
+  { title: 'Lo-Fi', query: 'lofi chill beats', color: '#7358ff' },
+  { title: 'Slowed + Reverb', query: 'slowed reverb chill edit', color: '#27856a' },
+  { title: 'Indie Covers', query: 'acoustic indie song cover', color: '#e13300' },
+  { title: 'Fan Remixes', query: 'electronic chill remix edit', color: '#e8115b' },
+  { title: 'Piano', query: 'piano cover soundtrack', color: '#0d73ec' },
+  { title: 'Pop Hits', query: 'top pop hits', color: '#148a08' },
 ];
 
 export const SearchPage: React.FC<SearchPageProps> = ({
@@ -94,23 +94,15 @@ export const SearchPage: React.FC<SearchPageProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <CloudCard shape="cloud" className="p-6 sm:p-7">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F2942]">
-              Search Playlists &amp; Songs
-            </h1>
-            <p className="text-xs sm:text-sm text-[#4E6F8E] mt-1">
-              Type in the top sky bar above (or press /) to find playlists, official songs, fan edits, covers, and remixes.
-            </p>
-            <p className="text-[11px] text-[#527494] mt-1.5">
-              Source transparency: Track lists can come from Spotify, Deezer, or Audius metadata; full-length audio streams come from YouTube, JioSaavn, Audius, or Apple iTunes (not DRM-locked Spotify servers).
-            </p>
-          </div>
+    <div className="space-y-10">
+      <section>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-bold text-white">
+            {query.trim() ? `Results for “${query.trim()}”` : 'Search'}
+          </h1>
 
-          {/* Interactive Scope Segmented Control */}
-          <div className="inline-flex items-center p-1 rounded-full bg-white/80 border border-white shadow-xs self-start">
+          {/* Scope chips — like Spotify's filter pills */}
+          <div className="flex flex-wrap items-center gap-2">
             {SEARCH_SCOPES.map((tab) => {
               const active = scope === tab.id;
               return (
@@ -118,153 +110,153 @@ export const SearchPage: React.FC<SearchPageProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => onChangeScope(tab.id)}
-                  className={`relative px-3.5 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
-                    active ? 'text-white' : 'text-[#2A4C6E] hover:text-[#0F2942]'
+                  aria-pressed={active}
+                  className={`cursor-pointer rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                    active
+                      ? 'bg-white text-black'
+                      : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="nimbus-search-scope-pill"
-                      transition={CLOUD_SPRING}
-                      className="absolute inset-0 rounded-full bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] shadow-sm"
-                    />
-                  )}
-                  <span className="relative z-10">{tab.label}</span>
+                  {tab.label}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* One-tap version modifiers */}
+        <p className="mb-4 text-sm text-[#b3b3b3]">
+          Use the search box above (press{' '}
+          <kbd className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-xs text-white">
+            /
+          </kbd>{' '}
+          to focus) to find playlists, official songs, fan edits, covers and
+          remixes — or paste a Spotify playlist link to import it.
+        </p>
+
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[#527494] mr-1">
-            Quick versions:
-          </span>
+          <span className="mr-1 text-sm text-[#a7a7a7]">Quick versions:</span>
           {VERSION_MODIFIERS.map((mod) => (
-            <motion.button
+            <button
               key={mod}
               type="button"
-              whileHover={{ scale: 1.05, y: -1 }}
-              whileTap={{ scale: 0.94 }}
-              transition={CLOUD_SPRING}
               onClick={() => applyVersionModifier(mod)}
-              className="px-3 py-1 rounded-full bg-white/88 hover:bg-white border border-white text-xs font-medium text-[#17669B] shadow-2xs cursor-pointer capitalize"
+              className="cursor-pointer rounded-full bg-white/[0.07] px-3.5 py-1.5 text-sm font-medium text-white capitalize transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
             >
               + {mod}
-            </motion.button>
+            </button>
           ))}
         </div>
-      </CloudCard>
+      </section>
 
-      {/* Mood Discovery Tiles */}
+      {/* Browse moods */}
       <section>
-        <h2 className="font-display text-lg font-semibold text-[#0F2942] mb-3 px-1">
-          Browse by Sky Mood
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <h2 className="mb-4 text-2xl font-bold text-white">Browse by mood</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {DISCOVERY_MOODS.map((mood, idx) => (
             <motion.button
               key={mood.title}
               type="button"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ ...CLOUD_SPRING, delay: idx * 0.03 }}
-              whileHover={{ y: -3, scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
+              transition={{ duration: 0.2, delay: idx * 0.03 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => onSelectMood(mood.query)}
-              className={`cloud-silhouette p-4 bg-gradient-to-br ${mood.gradient} border border-white text-left shadow-sm cursor-pointer`}
+              className="relative h-28 cursor-pointer overflow-hidden rounded-2xl p-4 text-left shadow"
+              style={{ backgroundColor: mood.color }}
             >
-              <div className="font-display text-sm font-semibold text-[#0F2942]">
+              <span className="relative z-10 text-xl font-bold text-white">
                 {mood.title}
-              </div>
-              <div className="text-[11px] text-[#4E6F8E] mt-1">
-                Explore songs
-              </div>
+              </span>
+              <Music2
+                aria-hidden="true"
+                className="absolute -right-3 -bottom-3 h-20 w-20 rotate-[24deg] text-black/25"
+              />
             </motion.button>
           ))}
         </div>
       </section>
 
-      {/* Matching Playlists Section */}
+      {/* Matching playlists */}
       {!loading && playlistResults.length > 0 && (
         <section>
-          <div className="flex items-center justify-between mb-3 px-1">
-            <h2 className="font-display text-lg font-semibold text-[#0F2942]">
-              {query.trim() ? `Playlists matching "${query}"` : 'Featured Sky Playlists'}
+          <div className="mb-4 flex items-end justify-between gap-3">
+            <h2 className="text-2xl font-bold text-white">
+              {query.trim() ? 'Playlists' : 'Featured playlists'}
             </h2>
-            <span className="text-xs text-[#4E6F8E]">
+            <span className="text-sm text-[#b3b3b3]">
               {playlistResults.length} playlists
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-4">
             {playlistResults.map((pl, idx) => (
-              <CloudCard
+              <motion.div
                 key={`search_pl_${pl.id}`}
-                interactive
-                staggerDelay={Math.min(idx * 0.035, 0.2)}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: idx * 0.03 }}
                 onClick={() => onOpenPlaylist(pl)}
-                className="p-4 flex flex-col gap-3 group"
+                className="group cursor-pointer rounded-2xl p-4 transition-colors hover:bg-white/[0.10]"
               >
-                <div className="relative aspect-square w-full overflow-hidden rounded-3xl border border-white bg-[#E3F4FF]">
+                <div className="relative aspect-square w-full">
                   {pl.imageUrl ? (
                     <img
                       src={pl.imageUrl}
                       alt={pl.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="h-full w-full rounded-xl object-cover shadow-lg"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#2484C4]">
-                      <Cloud className="w-10 h-10" />
+                    <div className="flex h-full w-full items-center justify-center rounded-xl bg-white/[0.10] text-[#b3b3b3] shadow-lg">
+                      <Music2 className="h-12 w-12" />
                     </div>
                   )}
                   <motion.button
                     type="button"
-                    whileHover={{ scale: 1.12 }}
-                    whileTap={{ scale: 0.9 }}
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.94 }}
                     aria-label={`Play ${pl.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onPlayPlaylist(pl);
                     }}
-                    className="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white flex items-center justify-center shadow-lg opacity-95 cursor-pointer"
+                    className="sp-card-play absolute right-2 bottom-2 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#ffe14d] focus-visible:outline-2 focus-visible:outline-white"
                   >
-                    <Play className="w-4 h-4 fill-current ml-0.5" />
+                    <Play className="ml-0.5 h-5 w-5 fill-current" />
                   </motion.button>
                 </div>
 
-                <div className="min-w-0">
-                  <div className="font-display text-sm font-semibold text-[#0F2942] truncate">
+                <div className="mt-4 min-w-0">
+                  <div className="truncate text-base font-bold text-white">
                     {pl.name}
                   </div>
-                  <div className="text-xs text-[#527494] truncate mt-0.5">
+                  <div className="mt-1 line-clamp-2 text-sm text-[#b3b3b3]">
                     {pl.trackCount > 0 ? `${pl.trackCount} songs · ` : ''}
-                    {pl.ownerName || 'Playlist'}
+                    {cleanOwner(pl.ownerName)}
                   </div>
                 </div>
-              </CloudCard>
+              </motion.div>
             ))}
           </div>
         </section>
       )}
 
-      {/* Song Results */}
+      {/* Songs */}
       <section>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="font-display text-lg font-semibold text-[#0F2942]">
-            {query.trim() ? `Songs for "${query}"` : 'Trending Sky Picks'}
+        <div className="mb-2 flex items-end justify-between gap-3">
+          <h2 className="text-2xl font-bold text-white">
+            {query.trim() ? 'Songs' : 'Trending picks'}
           </h2>
-          <span className="text-xs text-[#4E6F8E]">
-            {loading ? 'Searching playlists, creators & releases...' : `${results.length} songs`}
+          <span className="text-sm text-[#b3b3b3]">
+            {loading ? 'Searching…' : `${results.length} songs`}
           </span>
         </div>
 
         {loading ? (
-          <CloudCard className="p-10 text-center text-sm text-[#4E6F8E]">
-            Searching playlists, official releases, and creator edits...
-          </CloudCard>
+          <div className="py-16 text-center text-sm text-[#b3b3b3]">
+            Searching playlists, official releases, and creator edits…
+          </div>
         ) : (
           <TrackListTable
             tracks={results}
@@ -272,7 +264,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
             isPlaying={isPlaying}
             likedIds={likedIds}
             customPlaylists={customPlaylists}
-            emptyText="Try typing a playlist, song title, creator name, cover, or remix in the search bar above."
+            emptyText="Try a song title, artist, cover or remix in the search box above — or paste a Spotify playlist link."
             onPlayTrack={onPlayTrack}
             onTogglePlay={onTogglePlay}
             onToggleLike={onToggleLike}

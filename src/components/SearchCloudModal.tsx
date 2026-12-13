@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Link2, Music, Play, Plus, Search } from 'lucide-react';
 import { searchCatalogTracks } from '../services/nimbusMusicClient';
 import type { SearchScope, SpotifyTrack } from '../types/nimbus';
+import { cleanSourceTag } from '../utils/sourceLabel';
 import {
   CLOUD_SPRING,
   CloudButton,
@@ -127,7 +128,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
         </div>
 
         {activeMode === 'search' && (
-          <div className="flex items-center gap-1 bg-[#EBF7FF] p-1 rounded-full">
+          <div className="flex items-center gap-1 bg-white/[0.10] p-1 rounded-full">
             {([
               { id: 'all', label: 'All' },
               { id: 'creators', label: 'Edits & Covers' },
@@ -139,8 +140,8 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
                 onClick={() => setScope(item.id)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
                   scope === item.id
-                    ? 'bg-[#2C92D5] text-white'
-                    : 'text-[#365B7D] hover:text-[#0F2942]'
+                    ? 'bg-[#ffd60a] text-black'
+                    : 'text-[#b3b3b3] hover:text-white'
                 }`}
               >
                 {item.label}
@@ -163,17 +164,17 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
           />
 
           {errorMsg && (
-            <p className="text-xs text-[#9D2E2E] bg-[#FFF0F0] px-4 py-2.5 mb-4 cloud-blob-inner">
+            <p className="text-xs text-[#9D2E2E] bg-[#33191e] px-4 py-2.5 mb-4 cloud-blob-inner">
               {errorMsg}
             </p>
           )}
 
           {loading ? (
-            <div className="py-10 text-center text-sm text-[#4E6F8E]">
+            <div className="py-10 text-center text-sm text-[#b3b3b3]">
               Searching through the clouds...
             </div>
           ) : tracks.length === 0 ? (
-            <div className="py-10 text-center text-sm text-[#4E6F8E]">
+            <div className="py-10 text-center text-sm text-[#b3b3b3]">
               No matching songs found. Try switching to Edits &amp; Covers or another title.
             </div>
           ) : (
@@ -191,7 +192,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
                     onPlayTrack(track, tracks);
                     onClose();
                   }}
-                  className="w-full flex items-center justify-between gap-3 p-3 bg-white/85 hover:bg-white border-2 border-white text-left cursor-pointer shadow-sm"
+                  className="w-full flex items-center justify-between gap-3 p-3 bg-white/[0.07] hover:bg-white/[0.12] border-2 border-white/10 text-left cursor-pointer shadow-sm"
                   style={{ borderRadius: '28px 24px 30px 22px / 24px 28px 22px 30px' }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -200,26 +201,26 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
                         src={track.albumArt}
                         alt={track.album}
                         referrerPolicy="no-referrer"
-                        className="w-11 h-11 object-cover cloud-blob-inner shrink-0 border border-white"
+                        className="w-11 h-11 object-cover cloud-blob-inner shrink-0 border border-white/10"
                       />
                     ) : (
-                      <div className="w-11 h-11 bg-[#E1F4FF] text-[#2484C4] flex items-center justify-center cloud-blob-inner shrink-0">
+                      <div className="w-11 h-11 bg-white/[0.10] text-[#ffd60a] flex items-center justify-center cloud-blob-inner shrink-0">
                         <Music className="w-5 h-5" />
                       </div>
                     )}
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#0F2942] truncate">
+                      <div className="text-sm font-semibold text-white truncate">
                         {track.name}
                       </div>
-                      <div className="text-xs text-[#4E6F8E] truncate">
+                      <div className="text-xs text-[#b3b3b3] truncate">
                         {track.artists.join(', ')}
-                        {track.sourceTag && (
+                        {cleanSourceTag(track.sourceTag) && (
                           <>
                             <span className="mx-1.5" aria-hidden="true">
                               ·
                             </span>
-                            <span className="text-[#2C92D5] font-medium">
-                              {track.sourceTag}
+                            <span className="text-[#ffd60a] font-medium">
+                              {cleanSourceTag(track.sourceTag)}
                             </span>
                           </>
                         )}
@@ -227,10 +228,10 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs font-mono-tabular text-[#547594]">
+                    <span className="text-xs font-mono-tabular text-[#b3b3b3]">
                       {formatDuration(track.durationMs)}
                     </span>
-                    <span className="w-8 h-8 flex items-center justify-center bg-[#E4F6FF] text-[#2484C4] cloud-blob-orb">
+                    <span className="w-8 h-8 flex items-center justify-center bg-white/[0.10] text-[#ffd60a] cloud-blob-orb">
                       <Play className="w-3.5 h-3.5 fill-current" />
                     </span>
                   </div>
@@ -250,7 +251,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
             icon={<Link2 className="w-4 h-4" />}
           />
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-[#4E6F8E]">
+            <p className="text-xs text-[#b3b3b3]">
               Retrieves all public songs and opens the playlist immediately.
             </p>
             <CloudButton
@@ -264,7 +265,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
             </CloudButton>
           </div>
           {importStatus && (
-            <div className="text-xs text-[#155C8E] bg-[#E8F7FF] px-4 py-3 border border-white cloud-blob-inner">
+            <div className="text-xs text-[#ffd60a] bg-white/[0.10] px-4 py-3 border border-white/10 cloud-blob-inner">
               {importStatus}
             </div>
           )}

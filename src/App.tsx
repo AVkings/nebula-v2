@@ -3,30 +3,40 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   ChevronLeft,
   ChevronRight,
-  Cloud,
   Heart,
   Home,
   Library,
   Link2,
-  Mic2,
+  ListMusic,
   Music,
+  Orbit,
+  Pause,
   Pin,
+  Play,
   Plus,
+  Repeat,
+  Repeat1,
   Search,
   Shield,
   ShieldCheck,
+  Shuffle,
+  SkipBack,
+  SkipForward,
   Sliders,
+  X,
 } from 'lucide-react';
 import { cozyAudioEngine } from './audio/cozyAudioEngine';
 import { AdBlockerPopover } from './components/AdBlockerPopover';
 import { AtmosphereModal } from './components/AtmosphereModal';
-import {
-  CloudCompanion,
-  type CompanionEmotion,
-  type CompanionMoodEvent,
+import type {
+  CompanionEmotion,
+  CompanionMoodEvent,
 } from './components/CloudCompanion';
 import { CloudPlayerDock } from './components/CloudPlayerDock';
-import { CloudSkyBackground } from './components/CloudSkyBackground';
+import { NebulaBackdrop } from './components/NebulaBackdrop';
+import { LyricsStage, LyricThemePicker, LyricSyncControl } from './components/LyricsStage';
+import { LYRIC_THEMES, loadLyricTheme, saveLyricTheme } from './lyrics/lyricThemes';
+import { parseLyricsResult } from './lyrics/lyrics';
 import { MusicFlipCardModal } from './components/MusicFlipCardModal';
 import { SearchCloudModal } from './components/SearchCloudModal';
 import { SpotifyConnectButton } from './components/SpotifyConnectButton';
@@ -50,7 +60,6 @@ import { LibraryPage } from './pages/LibraryPage';
 import { LyricsQueuePage } from './pages/LyricsQueuePage';
 import { PlaylistDetailPage } from './pages/PlaylistDetailPage';
 import { SearchPage } from './pages/SearchPage';
-import { StudioPage } from './pages/StudioPage';
 import {
   createSpotifyUserPlaylist,
   fetchExternalPlaylistById,
@@ -98,6 +107,7 @@ import {
 import type {
   AccountProfile,
   AdBlockEvent,
+  LyricThemeId,
   AdBlockerMode,
   AmbientConfig,
   CustomPlaylist,
@@ -255,6 +265,79 @@ export default function App() {
   const [adShieldOpen, setAdShieldOpen] = useState(false);
   const [atmosphereOpen, setAtmosphereOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [lyricTheme, setLyricThemeState] = useState<LyricThemeId>(() =>
+    loadLyricTheme(),
+  );
+  const handleChangeLyricTheme = useCallback((theme: LyricThemeId) => {
+    setLyricThemeState(theme);
+    saveLyricTheme(theme);
+  }, []);
+  const [lyricOffsetMs, setLyricOffsetMsState] = useState<number>(() => {
+    try {
+      const raw = window.localStorage.getItem('nebula_lyric_offset_v1');
+      const parsed = raw ? Number(raw) : 0;
+      return Number.isFinite(parsed)
+        ? Math.max(-3000, Math.min(3000, parsed))
+        : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const handleChangeLyricOffset = useCallback((ms: number) => {
+    const clamped = Math.max(-3000, Math.min(3000, Math.round(ms)));
+    setLyricOffsetMsState(clamped);
+    try {
+      window.localStorage.setItem('nebula_lyric_offset_v1', String(clamped));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+  const [libraryOpen, setLibraryOpen] = useState(true);
+  const [focusMode, setFocusMode] = useState(false);
+  const focusDialogRef = useRef<HTMLDivElement | null>(null);
+  const focusExitRef = useRef<HTMLButtonElement | null>(null);
+  // Fullscreen chrome (header + controls) auto-hides after idle: mouse move
+  // brings it back on desktop, tapping the stage toggles it on touch phones.
+  const [focusChromeVisible, setFocusChromeVisible] = useState(true);
+  const focusChromeTimerRef = useRef<number | null>(null);
+  const focusNativeFsRef = useRef(false);
+  const resetFocusChromeTimer = useCallback(() => {
+    if (focusChromeTimerRef.current !== null) {
+      window.clearTimeout(focusChromeTimerRef.current);
+    }
+    focusChromeTimerRef.current = window.setTimeout(() => {
+      setFocusChromeVisible(false);
+      focusChromeTimerRef.current = null;
+    }, 2600);
+  }, []);
+  const showFocusChrome = useCallback(() => {
+    setFocusChromeVisible(true);
+    resetFocusChromeTimer();
+  }, [resetFocusChromeTimer]);
+  // Open fullscreen lyrics. The native Fullscreen API request runs HERE,
+  // synchronously inside the tap/click handler — browsers (Android Chrome
+  // especially) reject fullscreen requests made later from an effect timer
+  // because the user-activation window has closed.
+  const openFocusMode = useCallback(() => {
+    setFocusMode(true);
+    const el = document.documentElement;
+    if (el && !document.fullscreenElement && document.fullscreenEnabled !== false) {
+      const request = el.requestFullscreen.bind(el) as (opts?: object) => Promise<void>;
+      request({ navigationUI: 'hide' })
+        .then(() => {
+          focusNativeFsRef.current = true;
+        })
+        .catch(() => {
+          void request()
+            .then(() => {
+              focusNativeFsRef.current = true;
+            })
+            .catch(() => {
+              // No native fullscreen (iOS Safari) — fixed inset-0 covers it.
+            });
+        });
+    }
+  }, []);
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -272,6 +355,7 @@ export default function App() {
   const topSearchInputRef = useRef<HTMLInputElement | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchScope, setSearchScope] = useState<SearchScope>('all');
+  const [sidebarFilter, setSidebarFilter] = useState<'all' | 'playlists' | 'custom'>('all');
   const [searchResults, setSearchResults] = useState<SpotifyTrack[]>(SKY_STARTER_TRACKS);
   const [searchPlaylistResults, setSearchPlaylistResults] = useState<SpotifyPlaylist[]>(
     SKY_STARTER_PLAYLISTS,
@@ -1311,6 +1395,12 @@ export default function App() {
       } else if (lower === 'k' || (e.shiftKey && e.key === 'ArrowRight')) {
         e.preventDefault();
         handleSkipNext();
+      } else if (lower === 't') {
+        e.preventDefault();
+        const idx = LYRIC_THEMES.findIndex((t) => t.id === lyricTheme);
+        const nextTheme = LYRIC_THEMES[(idx + 1) % LYRIC_THEMES.length];
+        handleChangeLyricTheme(nextTheme.id);
+        showToast(`Lyrics theme: ${nextTheme.name}`);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1324,6 +1414,8 @@ export default function App() {
     handleToggleLike,
     handleSkipPrev,
     handleSkipNext,
+    lyricTheme,
+    handleChangeLyricTheme,
   ]);
 
   const handleAddToQueue = useCallback(
@@ -1642,8 +1734,10 @@ export default function App() {
 
   const playbackSourceLabel = useMemo(() => {
     const providerLabel =
-      streamProvider === 'youtube'
-        ? 'YouTube'
+      streamProvider === 'spotify-connect'
+        ? 'Spotify Connect · full song · records to your Spotify account'
+        : streamProvider === 'youtube'
+          ? 'YouTube'
         : streamProvider === 'jiosaavn'
           ? 'JioSaavn 320k'
           : streamProvider === 'audius'
@@ -1860,32 +1954,26 @@ export default function App() {
     {
       key: 'home',
       label: 'Home',
-      icon: <Home className="w-4 h-4" />,
+      icon: <Home className="w-6 h-6" />,
       route: { page: 'home' },
     },
     {
       key: 'search',
       label: 'Search',
-      icon: <Search className="w-4 h-4" />,
+      icon: <Search className="w-6 h-6" />,
       route: { page: 'search', query: searchQuery },
     },
     {
       key: 'library',
-      label: 'Library',
-      icon: <Library className="w-4 h-4" />,
+      label: 'Your Library',
+      icon: <Library className="w-6 h-6" />,
       route: { page: 'library' },
     },
     {
       key: 'lyrics',
       label: 'Queue & Lyrics',
-      icon: <Mic2 className="w-4 h-4" />,
+      icon: <ListMusic className="w-6 h-6" />,
       route: { page: 'lyrics' },
-    },
-    {
-      key: 'studio',
-      label: 'Sky Studio',
-      icon: <ShieldCheck className="w-4 h-4" />,
-      route: { page: 'studio' },
     },
   ];
 
@@ -1896,672 +1984,889 @@ export default function App() {
         ? `artist_${currentRoute.artistId}`
         : currentRoute.page;
 
+  const spotifyLogo = (
+    <span className="flex items-center gap-2.5">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ffd60a] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+        <Orbit className="h-5 w-5 text-white" />
+      </span>
+      <span className="font-display text-xl font-bold tracking-tight text-white">
+        Nebula
+      </span>
+    </span>
+  );
+
+  const sidebarEntries = [
+    ...(sidebarFilter === 'custom' ? [] : (spotifyFeed?.userPlaylists ?? []).map((pl) => ({
+      key: `side_sp_${pl.id}`,
+      id: pl.id,
+      title: pl.name,
+      subtitle: `Playlist · ${pl.trackCount} songs`,
+      imageUrl: pl.imageUrl,
+      source: 'spotify' as const,
+      kind: 'spotify' as const,
+    }))),
+    ...(sidebarFilter === 'custom' ? [] : savedLinks.map((item) => ({
+      key: `side_imp_${item.id}`,
+      id: item.id,
+      title: item.title,
+      subtitle: `Playlist · ${item.tracks?.length ?? 0} songs`,
+      imageUrl: item.imageUrl,
+      source: 'imported' as const,
+      kind: 'imported' as const,
+    }))),
+    ...(sidebarFilter === 'playlists' ? [] : customPlaylists.map((cpl) => ({
+      key: `side_cust_${cpl.id}`,
+      id: cpl.id,
+      title: cpl.name,
+      subtitle: `Playlist · ${cpl.tracks.length} songs`,
+      imageUrl: cpl.tracks.find((t) => t.albumArt)?.albumArt,
+      source: 'custom' as const,
+      kind: 'custom' as const,
+    }))),
+  ].sort((a, b) => {
+    const ap = pinnedSet.has(a.id) ? 1 : 0;
+    const bp = pinnedSet.has(b.id) ? 1 : 0;
+    return bp - ap;
+  });
+
+  const sidebarChips: Array<{ id: 'all' | 'playlists' | 'custom'; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'playlists', label: 'Playlists' },
+    { id: 'custom', label: 'Yours' },
+  ];
+
+  const focusSyncedLines = useMemo(() => parseLyricsResult(lyrics), [lyrics]);
+
+  const formatClockMs = (ms: number) => {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+  const fsControlBtn =
+    'inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition-colors hover:bg-white/[0.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]';
+
+  // Keep the screen awake while fullscreen lyrics are playing (Android love).
+  useEffect(() => {
+    if (!focusMode || !isPlaying) return;
+    const wakeLock = (
+      navigator as Navigator & {
+        wakeLock?: { request: (type: string) => Promise<{ release: () => Promise<void> }> };
+      }
+    ).wakeLock;
+    if (!wakeLock) return;
+    let sentinel: { release: () => Promise<void> } | null = null;
+    let cancelled = false;
+    const acquire = () => {
+      void wakeLock
+        .request('screen')
+        .then((s) => {
+          if (cancelled) void s.release().catch(() => {});
+          else sentinel = s;
+        })
+        .catch(() => {
+          // WakeLock denied (low battery, iOS) — lyrics still work fine.
+        });
+    };
+    acquire();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') acquire();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVis);
+      if (sentinel) void sentinel.release().catch(() => {});
+    };
+  }, [focusMode, isPlaying]);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    showFocusChrome();
+    // Native fullscreen so the lyrics truly cover the whole screen (Android
+    // Chrome / desktop). Failure is fine — the fixed inset-0 dialog is the
+    // fallback on iOS Safari.
+    const fsTimer = window.setTimeout(() => {
+      const el = focusDialogRef.current;
+      if (!el || document.fullscreenElement || document.fullscreenEnabled === false) return;
+      const request = el.requestFullscreen.bind(el) as (opts?: object) => Promise<void>;
+      request({ navigationUI: 'hide' })
+        .then(() => {
+          focusNativeFsRef.current = true;
+        })
+        .catch(() => {
+          void request()
+            .then(() => {
+              focusNativeFsRef.current = true;
+            })
+            .catch(() => {});
+        });
+    }, 90);
+    const onFsChange = () => {
+      // User backed out of native fullscreen (Android back / Esc) → close.
+      if (focusNativeFsRef.current && !document.fullscreenElement) {
+        setFocusMode(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    // Move focus into the dialog and trap Tab so keyboard users stay inside.
+    const focusTimer = window.setTimeout(() => focusExitRef.current?.focus(), 60);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setFocusMode(false);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const root = focusDialogRef.current;
+      if (!root) return;
+      const items = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter(
+        (el) =>
+          !el.hasAttribute('disabled') &&
+          el.offsetParent !== null &&
+          !el.closest('[inert]'),
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.clearTimeout(fsTimer);
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('keydown', onKey);
+      if (focusChromeTimerRef.current !== null) {
+        window.clearTimeout(focusChromeTimerRef.current);
+        focusChromeTimerRef.current = null;
+      }
+      focusNativeFsRef.current = false;
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      }
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [focusMode, showFocusChrome]);
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen flex flex-col">
-        {/* Animated Three.js 3D Cloud & Music Sky */}
-        <CloudSkyBackground
-          ambient={preferences.ambient}
-          activeAroma={activeTimeAroma}
-          isPlaying={isPlaying}
-          customBgUrl={customBgUrl}
-          customBgType={customBgType}
-        />
-
+      <div className="relative flex h-[100dvh] flex-col overflow-hidden text-white">
+        <NebulaBackdrop isPlaying={isPlaying} progressMs={progressMs} />
         <CloudToast message={toastMessage} />
 
-        {/* Multi-Page Spotify Cloud Shell */}
         <div
-          className={`relative z-10 flex-1 max-w-[1480px] w-full mx-auto px-3 sm:px-6 pt-4 flex flex-col lg:flex-row items-start gap-5 ${
-            currentTrack ? 'pb-32 sm:pb-28' : 'pb-12'
+          inert={focusMode}
+          aria-hidden={focusMode || undefined}
+          className={`relative z-10 flex min-h-0 flex-1 gap-3 px-3 pt-3 ${
+            currentTrack ? 'pb-[152px] sm:pb-[158px]' : 'pb-3'
           }`}
         >
-          {/* STICKY LEFT SIDEBAR */}
-          <aside className="w-full lg:w-[276px] lg:sticky lg:top-4 shrink-0 flex flex-col gap-4">
-            <CloudCard shape="cloud" className="p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-4 px-1">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => navigateTo({ page: 'home' })}
-                  className="flex items-center gap-2.5 cursor-pointer"
-                >
-                  <motion.div
-                    animate={{ y: [0, -2.5, 0] }}
-                    transition={{
-                      repeat: Infinity,
-                      duration: 4,
-                      ease: 'easeInOut',
+          {/* ICON RAIL — desktop */}
+          <div className="hidden w-[78px] shrink-0 flex-col items-center gap-1 rounded-3xl border border-white/[0.08] bg-white/[0.04] py-4 backdrop-blur-xl md:flex">
+            <button
+              type="button"
+              onClick={() => navigateTo({ page: 'home' })}
+              aria-label="Nebula home"
+              title="Nebula home"
+              className="mb-3 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+            >
+              <Orbit className="h-6 w-6 text-white" />
+            </button>
+
+            <nav className="flex flex-col items-center gap-1" aria-label="Main">
+              {navItems.map((item) => {
+                const isLibraryItem = item.key === 'library';
+                const active = isLibraryItem
+                  ? libraryOpen || currentRoute.page === 'library'
+                  : currentRoute.page === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-current={currentRoute.page === item.key ? 'page' : undefined}
+                    aria-pressed={isLibraryItem ? libraryOpen : undefined}
+                    title={isLibraryItem ? 'Toggle library panel' : item.label}
+                    onClick={() => {
+                      if (isLibraryItem) {
+                        setLibraryOpen((open) => !open);
+                      } else {
+                        navigateTo(item.route);
+                      }
                     }}
-                    className="w-9 h-9 rounded-full bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white flex items-center justify-center border border-white shadow-sm"
+                    className={`relative flex w-16 cursor-pointer flex-col items-center gap-1 rounded-2xl px-2 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                      active
+                        ? 'bg-white/[0.09] text-white'
+                        : 'text-[#a7a7a7] hover:bg-white/[0.05] hover:text-white'
+                    }`}
                   >
-                    <Cloud className="w-4.5 h-4.5 fill-white/25" />
-                  </motion.div>
-                  <span className="font-display text-xl font-bold text-[#0F2942]">
-                    Nimbus
-                  </span>
-                </motion.button>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1/2 -left-0 h-6 w-1 -translate-y-1/2 rounded-full bg-[#ffd60a]"
+                      />
+                    )}
+                    {item.icon}
+                    <span className="text-[10px] leading-none font-bold">
+                      {item.key === 'library'
+                        ? 'Library'
+                        : item.key === 'lyrics'
+                          ? 'Lyrics'
+                          : item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="flex-1" />
+
+            <button
+              type="button"
+              aria-label="Ambience and sound settings"
+              title="Ambience & sound"
+              onClick={() => setAtmosphereOpen(true)}
+              className="flex w-16 cursor-pointer flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[#a7a7a7] transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+            >
+              <Sliders className="h-6 w-6" />
+              <span className="text-[10px] leading-none font-bold">Ambience</span>
+            </button>
+          </div>
+
+          {/* LIBRARY PANEL — toggleable */}
+          {libraryOpen && (
+            <aside className="hidden w-[300px] shrink-0 flex-col rounded-3xl border border-white/[0.08] bg-white/[0.04] backdrop-blur-xl md:flex lg:w-[330px]">
+              <div className="flex shrink-0 items-center justify-between px-4 pt-4 pb-1">
+                <button
+                  type="button"
+                  onClick={() => navigateTo({ page: 'library' })}
+                  className="flex cursor-pointer items-center gap-3 text-base font-bold text-white transition-colors hover:text-[#ffd60a]"
+                >
+                  <Library className="h-6 w-6" />
+                  <span>Your Library</span>
+                </button>
+                <button
+                  type="button"
+                  title="Create or import playlist"
+                  aria-label="Create or import playlist"
+                  onClick={() => navigateTo({ page: 'library' })}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#b3b3b3] transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
               </div>
 
-              <nav className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-1 gap-1.5">
+              <div className="flex shrink-0 flex-wrap gap-2 px-3 py-2">
+                {sidebarChips.map((chip) => {
+                  const active = sidebarFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setSidebarFilter(chip.id)}
+                      aria-pressed={active}
+                      className={`cursor-pointer rounded-full px-3 py-1.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                        active
+                          ? 'bg-[#ffd60a] text-black'
+                          : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
+                <button
+                  type="button"
+                  onClick={() => navigateTo({ page: 'library' })}
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                >
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2f5cff] text-white">
+                    <Heart className="h-5 w-5 fill-current" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-base font-medium text-white">
+                      Liked Songs
+                    </span>
+                    <span className="block truncate text-sm text-[#b3b3b3]">
+                      Playlist · {likedTracks.length} songs
+                    </span>
+                  </span>
+                </button>
+
+                {sidebarEntries.map((entry) => {
+                  const selected =
+                    currentRoute.page === 'playlist' &&
+                    currentRoute.playlistId === entry.id;
+                  const pinned = pinnedSet.has(entry.id);
+                  return (
+                    <button
+                      key={entry.key}
+                      type="button"
+                      onClick={() =>
+                        navigateTo({
+                          page: 'playlist',
+                          playlistId: entry.id,
+                          source: entry.source,
+                        })
+                      }
+                      className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                        selected ? 'bg-white/[0.09]' : 'hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      {entry.imageUrl ? (
+                        <img
+                          src={entry.imageUrl}
+                          alt={entry.title}
+                          referrerPolicy="no-referrer"
+                          className="h-12 w-12 shrink-0 rounded-xl object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/[0.08] text-[#b3b3b3]">
+                          {entry.kind === 'imported' ? (
+                            <Link2 className="h-5 w-5" />
+                          ) : (
+                            <Music className="h-5 w-5" />
+                          )}
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={`flex items-center gap-1.5 truncate text-base font-medium ${
+                            selected ? 'text-[#ffd60a]' : 'text-white'
+                          }`}
+                        >
+                          {pinned && (
+                            <Pin className="h-3.5 w-3.5 shrink-0 fill-[#ffd60a] text-[#ffd60a]" />
+                          )}
+                          <span className="truncate">{entry.title}</span>
+                        </span>
+                        <span className="block truncate text-sm text-[#b3b3b3]">
+                          {entry.subtitle}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+
+                {sidebarEntries.length === 0 && (
+                  <p className="px-3 py-4 text-sm text-[#727272]">
+                    {sidebarFilter === 'custom'
+                      ? 'No custom playlists yet. Create one from Your Library.'
+                      : 'Your playlists will appear here. Import a link in Your Library to get started.'}
+                  </p>
+                )}
+              </div>
+            </aside>
+          )}
+
+          {/* MAIN COLUMN */}
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            {/* Mobile header */}
+            <div className="shrink-0 rounded-3xl border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 backdrop-blur-xl md:hidden">
+              <div className="mb-2.5 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => navigateTo({ page: 'home' })}
+                  aria-label="Nebula home"
+                  className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                >
+                  {spotifyLogo}
+                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Ambience and sound settings"
+                    title="Ambience & sound"
+                    onClick={() => setAtmosphereOpen(true)}
+                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/[0.07] text-[#b3b3b3] transition-colors hover:text-white"
+                  >
+                    <Sliders className="h-4.5 w-4.5" />
+                  </button>
+                  <SpotifyConnectButton
+                    profile={profile}
+                    configured={spotifyConfigured}
+                    onStatusChanged={(connected, nextProfile, configured) => {
+                      setSpotifyConfigured(configured);
+                      const updated: AccountProfile =
+                        connected && nextProfile
+                          ? { ...nextProfile, connected: true }
+                          : { displayName: 'Sky Listener', connected: false };
+                      setProfile(updated);
+                      saveAccountProfile(updated);
+                    }}
+                    onShowToast={showToast}
+                  />
+                </div>
+              </div>
+              <nav className="flex gap-2 overflow-x-auto pb-0.5" aria-label="Main">
                 {navItems.map((item) => {
                   const active = currentRoute.page === item.key;
                   return (
-                    <motion.button
+                    <button
                       key={item.key}
                       type="button"
-                      whileHover={{ x: 2 }}
-                      whileTap={{ scale: 0.97 }}
-                      transition={CLOUD_SPRING}
                       onClick={() => navigateTo(item.route)}
-                      className={`relative flex items-center gap-2.5 px-4 py-2.5 rounded-full text-sm font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                        item.key === 'studio' ? 'col-span-2 sm:col-span-1' : ''
-                      } ${
+                      aria-current={active ? 'page' : undefined}
+                      className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-bold whitespace-nowrap transition-colors ${
                         active
-                          ? 'text-white'
-                          : 'text-[#0F2942] hover:bg-white/75 bg-white/45'
+                          ? 'bg-[#ffd60a] text-black'
+                          : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
                       }`}
                     >
-                      {active && (
-                        <motion.span
-                          layoutId="nimbus-nav-pill"
-                          transition={CLOUD_SPRING}
-                          className="absolute inset-0 rounded-full bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] border border-white/80 shadow-[0_8px_18px_-6px_rgba(35,126,192,0.5)]"
-                        />
-                      )}
-                      <span className="relative z-10 flex items-center gap-2.5">
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </span>
-                    </motion.button>
+                      {item.label}
+                    </button>
                   );
                 })}
               </nav>
-            </CloudCard>
+            </div>
 
-            {/* Compact Library Shortcuts */}
-            <CloudCard staggerDelay={0.04} className="hidden lg:flex flex-col p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-2 mb-3 px-1">
-                <span className="font-display text-sm font-semibold text-[#0F2942]">
-                  Your Playlists
-                </span>
-                <CloudButton
-                  shape="orb"
-                  size="sm"
-                  variant="soft"
-                  title="Create or Import Playlist"
-                  aria-label="Create or Import Playlist"
-                  onClick={() => navigateTo({ page: 'library' })}
+            <main className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl">
+              {/* Top bar */}
+              <header className="relative z-20 flex shrink-0 items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Go back"
+                    disabled={!canGoBack}
+                    onClick={() => canGoBack && setNavIndex((i) => i - 1)}
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white backdrop-blur-md transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:text-[#727272] disabled:opacity-60 disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Go forward"
+                    disabled={!canGoForward}
+                    onClick={() => canGoForward && setNavIndex((i) => i + 1)}
+                    className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white backdrop-blur-md transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:text-[#727272] disabled:opacity-60 disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-[#ffd60a] sm:inline-flex"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const val = searchQuery.trim();
+                    if (!val) {
+                      setSearchModalOpen(true);
+                      return;
+                    }
+                    if (parseSpotifyLink(val) || extractShortSpotifyUrl(val)) {
+                      const res = await handleImportSpotifyLink(val);
+                      if (res.ok) setSearchQuery('');
+                      else showToast(res.message);
+                      return;
+                    }
+                    navigateTo({ page: 'search', query: val });
+                  }}
+                  className="min-w-0 max-w-[480px] flex-1"
                 >
-                  <Plus className="w-4 h-4" />
-                </CloudButton>
-              </div>
+                  <CloudInput
+                    inputRef={topSearchInputRef}
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      if (
+                        currentRoute.page !== 'search' &&
+                        e.target.value.trim().length > 1 &&
+                        !parseSpotifyLink(e.target.value) &&
+                        !extractShortSpotifyUrl(e.target.value)
+                      ) {
+                        navigateTo({ page: 'search', query: e.target.value });
+                      }
+                    }}
+                    onClear={() => setSearchQuery('')}
+                    placeholder="Search music…"
+                    icon={<Search className="h-4.5 w-4.5" />}
+                    rightElement={
+                      <kbd className="hidden rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-[#b3b3b3] lg:block">
+                        /
+                      </kbd>
+                    }
+                  />
+                </form>
 
-              <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
-                <motion.button
-                  type="button"
-                  whileHover={{ x: 3 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => navigateTo({ page: 'library' })}
-                  className="w-full flex items-center gap-3 p-2 rounded-2xl bg-white/65 hover:bg-white border border-white/80 text-left cursor-pointer transition-colors"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#64BAE8] to-[#2C92D5] text-white flex items-center justify-center shrink-0">
-                    <Heart className="w-4 h-4 fill-current" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-[#0F2942] truncate">
-                      Liked Songs
-                    </div>
-                    <div className="text-[11px] text-[#527494]">
-                      {likedTracks.length} songs
-                    </div>
-                  </div>
-                </motion.button>
+                <div className="ml-auto hidden shrink-0 items-center gap-2 md:flex">
+                  <button
+                    type="button"
+                    onClick={() => setAdShieldOpen(true)}
+                    title="Ad-Shield settings — no ads, ever"
+                    className="relative inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-sm font-bold text-white backdrop-blur-md transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  >
+                    {hasActiveAd ? (
+                      <Shield className="h-4 w-4 text-[#ffd60a]" />
+                    ) : (
+                      <ShieldCheck className="h-4 w-4 text-[#ffd60a]" />
+                    )}
+                    <span className="hidden lg:inline">
+                      Ad-Shield · {preferences.adBlockerMode === 'auto' ? 'Auto' : 'Manual'}
+                    </span>
+                    {hasActiveAd && (
+                      <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-[#ffd60a]" />
+                    )}
+                  </button>
 
-                {[
-                  ...(spotifyFeed?.userPlaylists ?? []).map((pl) => ({
-                    key: `side_sp_${pl.id}`,
-                    id: pl.id,
-                    title: pl.name,
-                    subtitle: `Spotify · ${pl.trackCount} songs`,
-                    imageUrl: pl.imageUrl,
-                    source: 'spotify' as const,
-                    kind: 'spotify' as const,
-                  })),
-                  ...savedLinks.map((item) => ({
-                    key: `side_imp_${item.id}`,
-                    id: item.id,
-                    title: item.title,
-                    subtitle: `Imported · ${item.tracks?.length ?? 0} songs`,
-                    imageUrl: item.imageUrl,
-                    source: 'imported' as const,
-                    kind: 'imported' as const,
-                  })),
-                  ...customPlaylists.map((cpl) => ({
-                    key: `side_cust_${cpl.id}`,
-                    id: cpl.id,
-                    title: cpl.name,
-                    subtitle: `Custom · ${cpl.tracks.length} songs`,
-                    imageUrl: cpl.tracks.find((t) => t.albumArt)?.albumArt,
-                    source: 'custom' as const,
-                    kind: 'custom' as const,
-                  })),
-                ]
-                  .sort((a, b) => {
-                    const ap = pinnedSet.has(a.id) ? 1 : 0;
-                    const bp = pinnedSet.has(b.id) ? 1 : 0;
-                    return bp - ap;
-                  })
-                  .map((entry) => {
-                    const selected =
-                      currentRoute.page === 'playlist' &&
-                      currentRoute.playlistId === entry.id;
-                    const pinned = pinnedSet.has(entry.id);
-                    return (
-                      <motion.button
-                        key={entry.key}
-                        type="button"
-                        whileHover={{ x: 3 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={() =>
-                          navigateTo({
-                            page: 'playlist',
-                            playlistId: entry.id,
-                            source: entry.source,
+                  <button
+                    type="button"
+                    aria-label="Ambience and sound settings"
+                    title="Ambience & sound"
+                    onClick={() => setAtmosphereOpen(true)}
+                    className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-[#b3b3b3] backdrop-blur-md transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  >
+                    <Sliders className="h-4.5 w-4.5" />
+                  </button>
+
+                  <SpotifyConnectButton
+                    profile={profile}
+                    configured={spotifyConfigured}
+                    onStatusChanged={(connected, nextProfile, configured) => {
+                      setSpotifyConfigured(configured);
+                      const updated: AccountProfile =
+                        connected && nextProfile
+                          ? { ...nextProfile, connected: true }
+                          : { displayName: 'Sky Listener', connected: false };
+                      setProfile(updated);
+                      saveAccountProfile(updated);
+                    }}
+                    onShowToast={showToast}
+                  />
+                </div>
+              </header>
+
+              {/* Scrollable page content */}
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-10 sm:px-6">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={routeKey}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    {currentRoute.page === 'home' && (
+                      <HomePage
+                        displayName={profile.displayName}
+                        spotifyConnected={profile.connected}
+                        quickPlayPlaylists={quickPlayPlaylists}
+                        shelfPlaylists={shelfPlaylists}
+                        shelfTitle={
+                          profile.connected && (spotifyFeed?.userPlaylists?.length ?? 0) > 0
+                            ? 'Your playlists & mixes'
+                            : 'Featured playlists'
+                        }
+                        topArtists={spotifyFeed?.topArtists ?? []}
+                        categories={spotifyFeed?.categories ?? []}
+                        loadingFeatured={loadingFeatured}
+                        starterTracks={SKY_STARTER_TRACKS}
+                        recentHistory={history}
+                        spotifyRecentTracks={
+                          spotifyFeed?.recentTracks?.length
+                            ? spotifyFeed.recentTracks
+                            : spotifyFeed?.topTracks ?? []
+                        }
+                        currentTrackId={currentTrack?.id}
+                        isPlaying={isPlaying}
+                        likedIds={likedIds}
+                        customPlaylists={customPlaylists}
+                        onOpenPlaylist={(playlistId, source) =>
+                          navigateTo({ page: 'playlist', playlistId, source })
+                        }
+                        onPlayPlaylist={(tracks, playlistId, source) =>
+                          void handlePlayPlaylist(tracks, playlistId, source)
+                        }
+                        onOpenArtist={handleOpenArtist}
+                        onBrowseCategory={(categoryName) => {
+                          setSearchQuery(categoryName);
+                          navigateTo({ page: 'search', query: categoryName });
+                        }}
+                        onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
+                        onTogglePlay={() => void togglePlay()}
+                        onToggleLike={handleToggleLike}
+                        onAddToQueue={handleAddToQueue}
+                        onPlayNext={handlePlayNextInQueue}
+                        onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
+                        onAddToPlaylist={handleAddToPlaylist}
+                        onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+                        onOpenLibrary={() => navigateTo({ page: 'library' })}
+                        ambient={preferences.ambient}
+                        activeAroma={activeTimeAroma}
+                        onToggleAmbientLayer={handleToggleAmbientLayer}
+                        recommendedTracks={recommendedTracks}
+                        loadingRecommendations={loadingRecommendations}
+                        tasteSummary={tasteSummary}
+                        smartRadioEnabled={tasteProfile.smartRadioEnabled}
+                        onToggleSmartRadio={handleToggleSmartRadio}
+                        onRefreshRecommendations={() =>
+                          void refreshSmartRecommendations(currentTrack, {
+                            force: true,
+                            manual: true,
                           })
                         }
-                        className={`w-full flex items-center gap-3 p-2 rounded-2xl text-left cursor-pointer border transition-colors ${
-                          selected
-                            ? 'bg-[#E2F4FF] border-white shadow-sm'
-                            : 'bg-white/65 hover:bg-white border-white/80'
-                        }`}
-                      >
-                        {entry.imageUrl ? (
-                          <img
-                            src={entry.imageUrl}
-                            alt={entry.title}
-                            referrerPolicy="no-referrer"
-                            className="w-9 h-9 object-cover rounded-xl border border-white shrink-0"
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded-xl bg-[#E4F6FF] text-[#2484C4] flex items-center justify-center shrink-0">
-                            {entry.kind === 'custom' ? (
-                              <Cloud className="w-4 h-4" />
-                            ) : entry.kind === 'imported' ? (
-                              <Link2 className="w-4 h-4" />
-                            ) : (
-                              <Music className="w-4 h-4" />
-                            )}
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs font-semibold text-[#0F2942] truncate flex items-center gap-1">
-                            {pinned && (
-                              <Pin className="w-3 h-3 text-[#2C92D5] fill-current shrink-0" />
-                            )}
-                            <span className="truncate">{entry.title}</span>
-                          </div>
-                          <div className="text-[11px] text-[#527494] truncate">
-                            {entry.subtitle}
-                          </div>
-                        </div>
-                      </motion.button>
-                    );
-                  })}
+                      />
+                    )}
+
+                    {currentRoute.page === 'search' && (
+                      <SearchPage
+                        query={searchQuery}
+                        scope={searchScope}
+                        loading={searchLoading}
+                        results={searchResults}
+                        playlistResults={searchPlaylistResults}
+                        currentTrackId={currentTrack?.id}
+                        isPlaying={isPlaying}
+                        likedIds={likedIds}
+                        customPlaylists={customPlaylists}
+                        onChangeQuery={setSearchQuery}
+                        onChangeScope={setSearchScope}
+                        onSelectMood={(moodQuery) => setSearchQuery(moodQuery)}
+                        onOpenPlaylist={handleOpenSearchedPlaylist}
+                        onPlayPlaylist={(pl) => void handlePlaySearchedPlaylist(pl)}
+                        onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
+                        onTogglePlay={() => void togglePlay()}
+                        onToggleLike={handleToggleLike}
+                        onAddToQueue={handleAddToQueue}
+                        onPlayNext={handlePlayNextInQueue}
+                        onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
+                        onAddToPlaylist={handleAddToPlaylist}
+                        onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+                        onSelectArtist={handleOpenArtist}
+                      />
+                    )}
+
+                    {currentRoute.page === 'library' && (
+                      <LibraryPage
+                        spotifyConnected={profile.connected}
+                        userSpotifyPlaylists={spotifyFeed?.userPlaylists ?? []}
+                        savedAlbums={spotifyFeed?.savedAlbums ?? []}
+                        topArtists={spotifyFeed?.topArtists ?? []}
+                        savedLinks={savedLinks}
+                        customPlaylists={customPlaylists}
+                        pinnedIds={pinnedIds}
+                        likedTracks={likedTracks}
+                        history={history}
+                        currentTrackId={currentTrack?.id}
+                        isPlaying={isPlaying}
+                        likedIds={likedIds}
+                        onOpenPlaylist={(playlistId, source) =>
+                          navigateTo({ page: 'playlist', playlistId, source })
+                        }
+                        onPlayPlaylist={(tracks, playlistId, source) =>
+                          void handlePlayPlaylist(tracks, playlistId, source)
+                        }
+                        onOpenAlbum={(albumId) => {
+                          void handleImportSpotifyLink(
+                            `https://open.spotify.com/album/${albumId}`,
+                          );
+                        }}
+                        onExploreHome={() => navigateTo({ page: 'home' })}
+                        onTogglePinPlaylist={handleTogglePinPlaylist}
+                        onCreateCustomPlaylist={(name) =>
+                          void handleCreateCustomPlaylist(name)
+                        }
+                        onRenameCustomPlaylist={handleRenameCustomPlaylist}
+                        onDeleteCustomPlaylist={(id) =>
+                          setCustomPlaylists((prev) =>
+                            saveCustomPlaylists(prev.filter((c) => c.id !== id)),
+                          )
+                        }
+                        onRemoveSavedLink={(id) =>
+                          setSavedLinks((prev) =>
+                            saveSavedLinkPlaylists(prev.filter((l) => l.id !== id)),
+                          )
+                        }
+                        onClearHistory={() => {
+                          clearListeningHistory();
+                          setHistory([]);
+                          showToast('Cleared listening history');
+                        }}
+                        onImportSpotifyLink={handleImportSpotifyLink}
+                        onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
+                        onPlayAllTracks={(tracks, shouldShuffle) => {
+                          setShuffle(shouldShuffle);
+                          const list = shouldShuffle ? shuffleTracks(tracks) : tracks;
+                          if (list[0]) void handlePlayTrack(list[0], list);
+                        }}
+                        onTogglePlay={() => void togglePlay()}
+                        onToggleLike={handleToggleLike}
+                        onAddToQueue={handleAddToQueue}
+                        onPlayNext={handlePlayNextInQueue}
+                        onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
+                        onAddToPlaylist={handleAddToPlaylist}
+                        onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+                        onSelectArtist={handleOpenArtist}
+                      />
+                    )}
+
+                    {currentRoute.page === 'playlist' && activePlaylistData && (
+                      <PlaylistDetailPage
+                        id={activePlaylistData.id}
+                        title={activePlaylistData.title}
+                        subtitle={activePlaylistData.subtitle}
+                        owner={activePlaylistData.owner}
+                        imageUrl={activePlaylistData.imageUrl}
+                        tracks={activePlaylistData.tracks}
+                        loading={loadingPlaylistId === activePlaylistData.id}
+                        source={activePlaylistData.source}
+                        isPinned={pinnedSet.has(activePlaylistData.id)}
+                        shareUrl={
+                          'shareUrl' in activePlaylistData
+                            ? activePlaylistData.shareUrl
+                            : undefined
+                        }
+                        currentTrackId={currentTrack?.id}
+                        isPlaying={isPlaying}
+                        likedIds={likedIds}
+                        customPlaylists={customPlaylists}
+                        onPlayAll={(tracks, shouldShuffle) => {
+                          setShuffle(shouldShuffle);
+                          const list = shouldShuffle ? shuffleTracks(tracks) : tracks;
+                          if (list[0]) void handlePlayTrack(list[0], list);
+                        }}
+                        onAddAllToQueue={handleAddAllToQueue}
+                        onTogglePin={() => handleTogglePinPlaylist(activePlaylistData.id)}
+                        onRenamePlaylist={
+                          activePlaylistData.source === 'custom'
+                            ? (nextName) =>
+                                handleRenameCustomPlaylist(activePlaylistData.id, nextName)
+                            : undefined
+                        }
+                        onRemoveTrackFromPlaylist={
+                          activePlaylistData.source === 'custom'
+                            ? (track) =>
+                                handleRemoveTrackFromCustomPlaylist(
+                                  activePlaylistData.id,
+                                  track,
+                                )
+                            : undefined
+                        }
+                        onRemovePlaylist={() => {
+                          if (activePlaylistData.source === 'imported') {
+                            setSavedLinks((prev) =>
+                              saveSavedLinkPlaylists(
+                                prev.filter((x) => x.id !== activePlaylistData.id),
+                              ),
+                            );
+                          } else if (activePlaylistData.source === 'custom') {
+                            setCustomPlaylists((prev) =>
+                              saveCustomPlaylists(
+                                prev.filter((x) => x.id !== activePlaylistData.id),
+                              ),
+                            );
+                          }
+                          showToast('Removed playlist');
+                          navigateTo({ page: 'library' });
+                        }}
+                        onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
+                        onTogglePlay={() => void togglePlay()}
+                        onToggleLike={handleToggleLike}
+                        onAddToQueue={handleAddToQueue}
+                        onPlayNext={handlePlayNextInQueue}
+                        onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
+                        onAddToPlaylist={handleAddToPlaylist}
+                        onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+                        onSelectArtist={handleOpenArtist}
+                      />
+                    )}
+
+                    {currentRoute.page === 'artist' && (
+                      <ArtistDetailPage
+                        artist={artistViewState.artist}
+                        topTracks={artistViewState.topTracks}
+                        albums={artistViewState.albums}
+                        loading={artistViewState.loading}
+                        currentTrackId={currentTrack?.id}
+                        isPlaying={isPlaying}
+                        likedIds={likedIds}
+                        customPlaylists={customPlaylists}
+                        onPlayAll={(tracks, shouldShuffle) => {
+                          setShuffle(shouldShuffle);
+                          const list = shouldShuffle ? shuffleTracks(tracks) : tracks;
+                          if (list[0]) void handlePlayTrack(list[0], list);
+                        }}
+                        onOpenAlbum={(albumId) => {
+                          void handleImportSpotifyLink(
+                            `https://open.spotify.com/album/${albumId}`,
+                          );
+                        }}
+                        onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
+                        onTogglePlay={() => void togglePlay()}
+                        onToggleLike={handleToggleLike}
+                        onAddToQueue={handleAddToQueue}
+                        onPlayNext={handlePlayNextInQueue}
+                        onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
+                        onAddToPlaylist={handleAddToPlaylist}
+                        onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
+                        onSelectArtist={handleOpenArtist}
+                      />
+                    )}
+
+                    {currentRoute.page === 'lyrics' && (
+                      <LyricsQueuePage
+                        currentTrack={currentTrack}
+                        isPlaying={isPlaying}
+                        progressMs={progressMs}
+                        lyrics={lyrics}
+                        lyricsLoading={lyricsLoading}
+                        queue={queue}
+                        shuffle={shuffle}
+                        repeatMode={repeatMode}
+                        smartRadioEnabled={tasteProfile.smartRadioEnabled}
+                        onToggleSmartRadio={handleToggleSmartRadio}
+                        onTogglePlay={() => void togglePlay()}
+                        onToggleShuffle={handleToggleShuffle}
+                        onCycleRepeat={handleCycleRepeat}
+                        onSeek={seek}
+                        onPlayTrackFromQueue={(t) => void handlePlayTrack(t, queue)}
+                        onRemoveFromQueue={(index) =>
+                          setQueue((prev) => prev.filter((_, idx) => idx !== index))
+                        }
+                        onClearQueue={() => {
+                          setQueue(currentTrack ? [currentTrack] : []);
+                          showToast('Cleared Up Next queue');
+                        }}
+                        lyricTheme={lyricTheme}
+                        onChangeLyricTheme={handleChangeLyricTheme}
+                        lyricOffsetMs={lyricOffsetMs}
+                        onChangeLyricOffset={handleChangeLyricOffset}
+                        onOpenFocus={openFocusMode}
+                        announceLyrics={!focusMode}
+                      />
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+
+                <footer className="pt-12 text-xs text-[#8a829e]">
+                  Nebula · full songs from your Spotify account, plays recorded there,
+                  and never an ad. Press{' '}
+                  <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">/</kbd>{' '}
+                  to search, <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">Space</kbd>{' '}
+                  to play/pause, <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">J</kbd>/
+                  <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">K</kbd> to skip,{' '}
+                  <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">T</kbd> for lyric themes.
+                </footer>
               </div>
-            </CloudCard>
-          </aside>
-
-          {/* MAIN VIEWPORT */}
-          <main className="flex-1 min-w-0 w-full flex flex-col gap-5">
-            {/* Top Navigation Bar */}
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={CLOUD_SPRING}
-              className="relative z-20 cloud-surface rounded-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-2 shrink-0">
-                <CloudButton
-                  shape="orb"
-                  size="sm"
-                  variant="soft"
-                  aria-label="Go back"
-                  disabled={!canGoBack}
-                  onClick={() => canGoBack && setNavIndex((i) => i - 1)}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </CloudButton>
-                <CloudButton
-                  shape="orb"
-                  size="sm"
-                  variant="soft"
-                  aria-label="Go forward"
-                  disabled={!canGoForward}
-                  onClick={() => canGoForward && setNavIndex((i) => i + 1)}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </CloudButton>
-              </div>
-
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const val = searchQuery.trim();
-                  if (!val) {
-                    setSearchModalOpen(true);
-                    return;
-                  }
-                  if (parseSpotifyLink(val) || extractShortSpotifyUrl(val)) {
-                    const res = await handleImportSpotifyLink(val);
-                    if (res.ok) setSearchQuery('');
-                    else showToast(res.message);
-                    return;
-                  }
-                  navigateTo({ page: 'search', query: val });
-                }}
-                className="flex-1 min-w-[200px] max-w-md"
-              >
-                <CloudInput
-                  inputRef={topSearchInputRef}
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    if (
-                      currentRoute.page !== 'search' &&
-                      e.target.value.trim().length > 1 &&
-                      !parseSpotifyLink(e.target.value) &&
-                      !extractShortSpotifyUrl(e.target.value)
-                    ) {
-                      navigateTo({ page: 'search', query: e.target.value });
-                    }
-                  }}
-                  onClear={() => setSearchQuery('')}
-                  placeholder="Search songs, edits, covers or paste Spotify link (press /)"
-                  icon={<Search className="w-4 h-4" />}
-                />
-              </form>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <SpotifyConnectButton
-                  profile={profile}
-                  configured={spotifyConfigured}
-                  onStatusChanged={(connected, nextProfile, configured) => {
-                    setSpotifyConfigured(configured);
-                    const updated: AccountProfile =
-                      connected && nextProfile
-                        ? { ...nextProfile, connected: true }
-                        : { displayName: 'Sky Listener', connected: false };
-                    setProfile(updated);
-                    saveAccountProfile(updated);
-                  }}
-                  onShowToast={showToast}
-                />
-
-                <CloudButton
-                  variant="shield"
-                  size="sm"
-                  onClick={() => setAdShieldOpen(true)}
-                >
-                  {hasActiveAd ? (
-                    <Shield className="w-4 h-4 text-[#2484C4]" />
-                  ) : (
-                    <ShieldCheck className="w-4 h-4 text-[#2484C4]" />
-                  )}
-                  <span className="hidden md:inline">
-                    Ad-Shield · {preferences.adBlockerMode === 'auto' ? 'Auto' : 'Manual'}
-                  </span>
-                </CloudButton>
-
-                <CloudButton
-                  shape="orb"
-                  size="sm"
-                  variant="soft"
-                  aria-label="Fog and Ambient Sound"
-                  title="Fog & Ambient Sound"
-                  onClick={() => setAtmosphereOpen(true)}
-                >
-                  <Sliders className="w-4 h-4 text-[#2484C4]" />
-                </CloudButton>
-              </div>
-            </motion.div>
-
-            {/* ANIMATED PAGE TRANSITIONS */}
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={routeKey}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              >
-                {currentRoute.page === 'home' && (
-                  <HomePage
-                    displayName={profile.displayName}
-                    spotifyConnected={profile.connected}
-                    quickPlayPlaylists={quickPlayPlaylists}
-                    shelfPlaylists={shelfPlaylists}
-                    shelfTitle={
-                      profile.connected && (spotifyFeed?.userPlaylists?.length ?? 0) > 0
-                        ? 'More Playlists & Mixes'
-                        : 'Featured Spotify Playlists'
-                    }
-                    topArtists={spotifyFeed?.topArtists ?? []}
-                    categories={spotifyFeed?.categories ?? []}
-                    loadingFeatured={loadingFeatured}
-                    starterTracks={SKY_STARTER_TRACKS}
-                    recentHistory={history}
-                    spotifyRecentTracks={
-                      spotifyFeed?.recentTracks?.length
-                        ? spotifyFeed.recentTracks
-                        : spotifyFeed?.topTracks ?? []
-                    }
-                    currentTrackId={currentTrack?.id}
-                    isPlaying={isPlaying}
-                    likedIds={likedIds}
-                    customPlaylists={customPlaylists}
-                    onOpenPlaylist={(playlistId, source) =>
-                      navigateTo({ page: 'playlist', playlistId, source })
-                    }
-                    onPlayPlaylist={(tracks, playlistId, source) =>
-                      void handlePlayPlaylist(tracks, playlistId, source)
-                    }
-                    onOpenArtist={handleOpenArtist}
-                    onBrowseCategory={(categoryName) => {
-                      setSearchQuery(categoryName);
-                      navigateTo({ page: 'search', query: categoryName });
-                    }}
-                    onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
-                    onTogglePlay={() => void togglePlay()}
-                    onToggleLike={handleToggleLike}
-                    onAddToQueue={handleAddToQueue}
-                    onPlayNext={handlePlayNextInQueue}
-                    onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
-                    onAddToPlaylist={handleAddToPlaylist}
-                    onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
-                    onOpenLibrary={() => navigateTo({ page: 'library' })}
-                    ambient={preferences.ambient}
-                    activeAroma={activeTimeAroma}
-                    onToggleAmbientLayer={handleToggleAmbientLayer}
-                    recommendedTracks={recommendedTracks}
-                    loadingRecommendations={loadingRecommendations}
-                    tasteSummary={tasteSummary}
-                    smartRadioEnabled={tasteProfile.smartRadioEnabled}
-                    onToggleSmartRadio={handleToggleSmartRadio}
-                    onRefreshRecommendations={() =>
-                      void refreshSmartRecommendations(currentTrack, {
-                        force: true,
-                        manual: true,
-                      })
-                    }
-                  />
-                )}
-
-                {currentRoute.page === 'search' && (
-                  <SearchPage
-                    query={searchQuery}
-                    scope={searchScope}
-                    loading={searchLoading}
-                    results={searchResults}
-                    playlistResults={searchPlaylistResults}
-                    currentTrackId={currentTrack?.id}
-                    isPlaying={isPlaying}
-                    likedIds={likedIds}
-                    customPlaylists={customPlaylists}
-                    onChangeQuery={setSearchQuery}
-                    onChangeScope={setSearchScope}
-                    onSelectMood={(moodQuery) => setSearchQuery(moodQuery)}
-                    onOpenPlaylist={handleOpenSearchedPlaylist}
-                    onPlayPlaylist={(pl) => void handlePlaySearchedPlaylist(pl)}
-                    onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
-                    onTogglePlay={() => void togglePlay()}
-                    onToggleLike={handleToggleLike}
-                    onAddToQueue={handleAddToQueue}
-                    onPlayNext={handlePlayNextInQueue}
-                    onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
-                    onAddToPlaylist={handleAddToPlaylist}
-                    onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
-                    onSelectArtist={handleOpenArtist}
-                  />
-                )}
-
-                {currentRoute.page === 'library' && (
-                  <LibraryPage
-                    spotifyConnected={profile.connected}
-                    userSpotifyPlaylists={spotifyFeed?.userPlaylists ?? []}
-                    savedAlbums={spotifyFeed?.savedAlbums ?? []}
-                    topArtists={spotifyFeed?.topArtists ?? []}
-                    savedLinks={savedLinks}
-                    customPlaylists={customPlaylists}
-                    pinnedIds={pinnedIds}
-                    likedTracks={likedTracks}
-                    history={history}
-                    currentTrackId={currentTrack?.id}
-                    isPlaying={isPlaying}
-                    likedIds={likedIds}
-                    onOpenPlaylist={(playlistId, source) =>
-                      navigateTo({ page: 'playlist', playlistId, source })
-                    }
-                    onPlayPlaylist={(tracks, playlistId, source) =>
-                      void handlePlayPlaylist(tracks, playlistId, source)
-                    }
-                    onOpenAlbum={(albumId) => {
-                      void handleImportSpotifyLink(
-                        `https://open.spotify.com/album/${albumId}`,
-                      );
-                    }}
-                    onExploreHome={() => navigateTo({ page: 'home' })}
-                    onTogglePinPlaylist={handleTogglePinPlaylist}
-                    onCreateCustomPlaylist={(name) =>
-                      void handleCreateCustomPlaylist(name)
-                    }
-                    onRenameCustomPlaylist={handleRenameCustomPlaylist}
-                    onDeleteCustomPlaylist={(id) =>
-                      setCustomPlaylists((prev) =>
-                        saveCustomPlaylists(prev.filter((c) => c.id !== id)),
-                      )
-                    }
-                    onRemoveSavedLink={(id) =>
-                      setSavedLinks((prev) =>
-                        saveSavedLinkPlaylists(prev.filter((l) => l.id !== id)),
-                      )
-                    }
-                    onClearHistory={() => {
-                      clearListeningHistory();
-                      setHistory([]);
-                      showToast('Cleared listening history');
-                    }}
-                    onImportSpotifyLink={handleImportSpotifyLink}
-                    onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
-                    onPlayAllTracks={(tracks, shouldShuffle) => {
-                      setShuffle(shouldShuffle);
-                      const list = shouldShuffle ? shuffleTracks(tracks) : tracks;
-                      if (list[0]) void handlePlayTrack(list[0], list);
-                    }}
-                    onTogglePlay={() => void togglePlay()}
-                    onToggleLike={handleToggleLike}
-                    onAddToQueue={handleAddToQueue}
-                    onPlayNext={handlePlayNextInQueue}
-                    onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
-                    onAddToPlaylist={handleAddToPlaylist}
-                    onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
-                    onSelectArtist={handleOpenArtist}
-                  />
-                )}
-
-                {currentRoute.page === 'playlist' && activePlaylistData && (
-                  <PlaylistDetailPage
-                    id={activePlaylistData.id}
-                    title={activePlaylistData.title}
-                    subtitle={activePlaylistData.subtitle}
-                    owner={activePlaylistData.owner}
-                    imageUrl={activePlaylistData.imageUrl}
-                    tracks={activePlaylistData.tracks}
-                    loading={loadingPlaylistId === activePlaylistData.id}
-                    source={activePlaylistData.source}
-                    isPinned={pinnedSet.has(activePlaylistData.id)}
-                    shareUrl={
-                      'shareUrl' in activePlaylistData
-                        ? activePlaylistData.shareUrl
-                        : undefined
-                    }
-                    currentTrackId={currentTrack?.id}
-                    isPlaying={isPlaying}
-                    likedIds={likedIds}
-                    customPlaylists={customPlaylists}
-                    onPlayAll={(tracks, shouldShuffle) => {
-                      setShuffle(shouldShuffle);
-                      const list = shouldShuffle ? shuffleTracks(tracks) : tracks;
-                      if (list[0]) void handlePlayTrack(list[0], list);
-                    }}
-                    onAddAllToQueue={handleAddAllToQueue}
-                    onTogglePin={() => handleTogglePinPlaylist(activePlaylistData.id)}
-                    onRenamePlaylist={
-                      activePlaylistData.source === 'custom'
-                        ? (nextName) =>
-                            handleRenameCustomPlaylist(activePlaylistData.id, nextName)
-                        : undefined
-                    }
-                    onRemoveTrackFromPlaylist={
-                      activePlaylistData.source === 'custom'
-                        ? (track) =>
-                            handleRemoveTrackFromCustomPlaylist(
-                              activePlaylistData.id,
-                              track,
-                            )
-                        : undefined
-                    }
-                    onRemovePlaylist={() => {
-                      if (activePlaylistData.source === 'imported') {
-                        setSavedLinks((prev) =>
-                          saveSavedLinkPlaylists(
-                            prev.filter((x) => x.id !== activePlaylistData.id),
-                          ),
-                        );
-                      } else if (activePlaylistData.source === 'custom') {
-                        setCustomPlaylists((prev) =>
-                          saveCustomPlaylists(
-                            prev.filter((x) => x.id !== activePlaylistData.id),
-                          ),
-                        );
-                      }
-                      showToast('Removed playlist');
-                      navigateTo({ page: 'library' });
-                    }}
-                    onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
-                    onTogglePlay={() => void togglePlay()}
-                    onToggleLike={handleToggleLike}
-                    onAddToQueue={handleAddToQueue}
-                    onPlayNext={handlePlayNextInQueue}
-                    onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
-                    onAddToPlaylist={handleAddToPlaylist}
-                    onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
-                    onSelectArtist={handleOpenArtist}
-                  />
-                )}
-
-                {currentRoute.page === 'artist' && (
-                  <ArtistDetailPage
-                    artist={artistViewState.artist}
-                    topTracks={artistViewState.topTracks}
-                    albums={artistViewState.albums}
-                    loading={artistViewState.loading}
-                    currentTrackId={currentTrack?.id}
-                    isPlaying={isPlaying}
-                    likedIds={likedIds}
-                    customPlaylists={customPlaylists}
-                    onPlayAll={(tracks, shouldShuffle) => {
-                      setShuffle(shouldShuffle);
-                      const list = shouldShuffle ? shuffleTracks(tracks) : tracks;
-                      if (list[0]) void handlePlayTrack(list[0], list);
-                    }}
-                    onOpenAlbum={(albumId) => {
-                      void handleImportSpotifyLink(
-                        `https://open.spotify.com/album/${albumId}`,
-                      );
-                    }}
-                    onPlayTrack={(track, q) => void handlePlayTrack(track, q)}
-                    onTogglePlay={() => void togglePlay()}
-                    onToggleLike={handleToggleLike}
-                    onAddToQueue={handleAddToQueue}
-                    onPlayNext={handlePlayNextInQueue}
-                    onOpenLyricsForTrack={(t) => void handleOpenLyricsForTrack(t)}
-                    onAddToPlaylist={handleAddToPlaylist}
-                    onCreatePlaylistWithTrack={handleCreatePlaylistWithTrack}
-                    onSelectArtist={handleOpenArtist}
-                  />
-                )}
-
-                {currentRoute.page === 'lyrics' && (
-                  <LyricsQueuePage
-                    currentTrack={currentTrack}
-                    isPlaying={isPlaying}
-                    progressMs={progressMs}
-                    lyrics={lyrics}
-                    lyricsLoading={lyricsLoading}
-                    queue={queue}
-                    shuffle={shuffle}
-                    repeatMode={repeatMode}
-                    smartRadioEnabled={tasteProfile.smartRadioEnabled}
-                    onToggleSmartRadio={handleToggleSmartRadio}
-                    onTogglePlay={() => void togglePlay()}
-                    onToggleShuffle={handleToggleShuffle}
-                    onCycleRepeat={handleCycleRepeat}
-                    onSeek={seek}
-                    onPlayTrackFromQueue={(t) => void handlePlayTrack(t, queue)}
-                    onRemoveFromQueue={(index) =>
-                      setQueue((prev) => prev.filter((_, idx) => idx !== index))
-                    }
-                    onClearQueue={() => {
-                      setQueue(currentTrack ? [currentTrack] : []);
-                      showToast('Cleared Up Next queue');
-                    }}
-                  />
-                )}
-
-                {currentRoute.page === 'studio' && (
-                  <StudioPage
-                    mode={preferences.adBlockerMode}
-                    onChangeMode={(m: AdBlockerMode) =>
-                      setPreferences((prev) => ({ ...prev, adBlockerMode: m }))
-                    }
-                    muteWhileManualWaiting={preferences.muteWhileManualWaiting}
-                    onToggleMuteManual={(v: boolean) =>
-                      setPreferences((prev) => ({ ...prev, muteWhileManualWaiting: v }))
-                    }
-                    adsBlockedTotal={preferences.adsBlockedTotal}
-                    recentEvents={recentAdEvents}
-                    hasActiveAd={hasActiveAd}
-                    onSkipAdNow={handleSkipAdNow}
-                    onSimulateAd={handleSimulateAd}
-                    theme={preferences.theme}
-                    onChangeTheme={(theme: ThemeId) =>
-                      setPreferences((prev) => ({ ...prev, theme }))
-                    }
-                    ambient={preferences.ambient}
-                    onChangeAmbient={(ambient: AmbientConfig) =>
-                      setPreferences((prev) => ({ ...prev, ambient }))
-                    }
-                    hasCustomBg={Boolean(customBgUrl)}
-                    customBgName={customBgName}
-                    onUploadCustomBg={(file) => void handleUploadCustomBg(file)}
-                    onClearCustomBg={() => void handleClearCustomBg()}
-                  />
-                )}
-              </motion.div>
-            </AnimatePresence>
-
-            <footer className="mt-auto pt-4 flex justify-center">
-              <div className="cloud-surface rounded-full px-6 py-2.5 text-center text-xs text-[#2A4C6E] max-w-2xl">
-                Nimbus is a cloud-sanctuary Spotify web client with Ad-Shield and
-                real-time OAuth feed sync.
-              </div>
-            </footer>
-          </main>
+            </main>
+          </div>
         </div>
 
-        {/* Modals & Popovers */}
+        {/* Modals & popovers */}
         <SearchCloudModal
           open={searchModalOpen}
           onClose={() => setSearchModalOpen(false)}
@@ -2585,6 +2890,8 @@ export default function App() {
           isLiked={currentTrack ? likedIds.has(currentTrack.id) : false}
           lyrics={lyrics}
           lyricsLoading={lyricsLoading}
+          lyricTheme={lyricTheme}
+          lyricOffsetMs={lyricOffsetMs}
           playbackSourceLabel={playbackSourceLabel}
           onTogglePlay={() => void togglePlay()}
           onSkipPrev={handleSkipPrev}
@@ -2634,7 +2941,7 @@ export default function App() {
           onClearCustomBg={() => void handleClearCustomBg()}
         />
 
-        {/* Hover Pop-Up Cloud Player Dock */}
+        {/* Floating glass player */}
         <CloudPlayerDock
           track={currentTrack}
           isPlaying={isPlaying}
@@ -2647,6 +2954,8 @@ export default function App() {
           hasActiveAd={hasActiveAd}
           isQueueActive={currentRoute.page === 'lyrics'}
           playbackSourceLabel={playbackSourceLabel}
+          focusMode={focusMode}
+          onToggleFocus={() => (focusMode ? setFocusMode(false) : openFocusMode())}
           onTogglePlay={() => void togglePlay()}
           onSkipPrev={handleSkipPrev}
           onSkipNext={handleSkipNext}
@@ -2661,16 +2970,211 @@ export default function App() {
           onSkipAdNow={handleSkipAdNow}
         />
 
-        {/* Cute Music-Reactive Cloud Companion */}
-        <CloudCompanion
-          track={currentTrack}
-          isPlaying={isPlaying}
-          sourceMode={sourceMode}
-          hasActiveAd={hasActiveAd}
-          playbackRate={playbackRate}
-          moodEvent={companionMoodEvent}
-          activeAroma={activeTimeAroma}
-        />
+        {/* Focus lyrics overlay */}
+        <AnimatePresence>
+          {focusMode && currentTrack && (
+            <motion.div
+              ref={focusDialogRef}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className={`fixed inset-0 z-[90] h-[100dvh] w-full overflow-hidden bg-[#0a0a0b] overscroll-none ${
+                focusChromeVisible ? '' : 'cursor-none'
+              }`}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="nebula-fullscreen-lyrics-title"
+              aria-describedby="nebula-fullscreen-lyrics-hint"
+              onPointerMove={() => {
+                if (!focusChromeVisible) showFocusChrome();
+                else resetFocusChromeTimer();
+              }}
+              onPointerDown={(e) => {
+                // Any tap/interaction revives the chrome and restarts its timer.
+                if ((e.target as HTMLElement).closest('button')) {
+                  showFocusChrome();
+                } else if (!focusChromeVisible) {
+                  showFocusChrome();
+                } else {
+                  resetFocusChromeTimer();
+                }
+              }}
+              onFocusCapture={() => {
+                if (!focusChromeVisible) showFocusChrome();
+                else resetFocusChromeTimer();
+              }}
+            >
+              {/* Tap target that revives the hidden chrome (phones) */}
+              {!focusChromeVisible && (
+                <button
+                  type="button"
+                  aria-label="Show lyric controls"
+                  onClick={showFocusChrome}
+                  className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-30 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-70 backdrop-blur-md transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                >
+                  <Sliders className="h-5 w-5" />
+                </button>
+              )}
+
+              <div
+                inert={!focusChromeVisible}
+                aria-hidden={!focusChromeVisible || undefined}
+                className={`absolute inset-x-0 top-0 z-20 bg-black/35 backdrop-blur-xl transition-all duration-300 ${
+                  focusChromeVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 opacity-0'
+                }`}
+                style={{ paddingTop: 'env(safe-area-inset-top)' }}
+              >
+                <div className="flex items-center justify-between px-4 py-3.5 sm:px-6">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold tracking-[0.2em] text-[#ffd60a] uppercase">
+                    Lyrics · fullscreen
+                  </div>
+                  <h2
+                    id="nebula-fullscreen-lyrics-title"
+                    className="truncate text-sm font-semibold text-white"
+                  >
+                    {currentTrack.name}
+                    <span className="text-[#8a829e]"> — {currentTrack.artists.join(', ')}</span>
+                  </h2>
+                </div>
+                <button
+                  ref={focusExitRef}
+                  type="button"
+                  aria-label="Exit fullscreen lyrics"
+                  aria-keyshortcuts="Escape"
+                  onClick={() => setFocusMode(false)}
+                  className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+                >
+                  <X className="h-4 w-4" />
+                  <span className="hidden sm:inline">Exit</span>
+                </button>
+                </div>
+              </div>
+
+              {/* Lyrics cover the ENTIRE screen; chrome floats above them */}
+              <div className="absolute inset-0">
+                <LyricsStage
+                  syncedLines={focusSyncedLines}
+                  plainLyrics={lyrics?.plainLyrics ?? null}
+                  loading={lyricsLoading}
+                  progressMs={progressMs}
+                  isPlaying={isPlaying}
+                  syncOffsetMs={lyricOffsetMs}
+                  theme={lyricTheme}
+                  onSeek={seek}
+                  backdropUrl={currentTrack.albumArt}
+                  emptyText="No lyrics found for this version — enjoy the music."
+                  flush
+                  className="h-full w-full"
+                />
+              </div>
+
+              <div
+                inert={!focusChromeVisible}
+                aria-hidden={!focusChromeVisible || undefined}
+                className={`absolute inset-x-0 bottom-0 z-20 bg-black/35 backdrop-blur-xl transition-all duration-300 ${
+                  focusChromeVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
+                }`}
+                style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+              >
+                <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-2.5 px-4 pt-3 sm:px-6">
+                {/* Timeline scrubber */}
+                <div className="flex w-full max-w-3xl items-center gap-3">
+                  <span className="min-w-10 text-right font-mono text-[11px] text-white/70 tabular-nums">
+                    {formatClockMs(progressMs)}
+                  </span>
+                  <input
+                    type="range"
+                    aria-label="Track progress"
+                    min={0}
+                    max={Math.max(0, Math.round(durationMs))}
+                    value={Math.min(Math.round(durationMs), Math.round(progressMs))}
+                    onChange={(e) => seek(Number(e.target.value))}
+                    className="sp-range flex-1"
+                  />
+                  <span className="min-w-10 font-mono text-[11px] text-white/70 tabular-nums">
+                    {formatClockMs(durationMs)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    aria-pressed={shuffle}
+                    aria-label={shuffle ? 'Shuffle on' : 'Shuffle off'}
+                    onClick={handleToggleShuffle}
+                    className={`${fsControlBtn} ${shuffle ? 'border-[#ffd60a] text-[#ffd60a]' : ''}`}
+                  >
+                    <Shuffle className="h-4.5 w-4.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Previous track"
+                    onClick={handleSkipPrev}
+                    className={fsControlBtn}
+                  >
+                    <SkipBack className="h-5 w-5 fill-current" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={isPlaying ? 'Pause' : 'Play'}
+                    onClick={() => void togglePlay()}
+                    className="inline-flex h-13 w-13 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-5 w-5 fill-current" />
+                    ) : (
+                      <Play className="ml-0.5 h-5 w-5 fill-current" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next track"
+                    onClick={handleSkipNext}
+                    className={fsControlBtn}
+                  >
+                    <SkipForward className="h-5 w-5 fill-current" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={repeatMode !== 'off'}
+                    aria-label={`Repeat ${repeatMode}`}
+                    onClick={handleCycleRepeat}
+                    className={`${fsControlBtn} ${repeatMode !== 'off' ? 'border-[#ffd60a] text-[#ffd60a]' : ''}`}
+                  >
+                    {repeatMode === 'one' ? <Repeat1 className="h-4.5 w-4.5" /> : <Repeat className="h-4.5 w-4.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={currentTrack ? likedIds.has(currentTrack.id) : false}
+                    aria-label={currentTrack && likedIds.has(currentTrack.id) ? 'Unlike this track' : 'Like this track'}
+                    onClick={() => handleToggleLike(currentTrack)}
+                    className={`${fsControlBtn} ${currentTrack && likedIds.has(currentTrack.id) ? 'border-[#ffd60a] text-[#ffd60a]' : ''}`}
+                  >
+                    <Heart className={`h-4.5 w-4.5 ${currentTrack && likedIds.has(currentTrack.id) ? 'fill-current' : ''}`} />
+                  </button>
+                  <LyricSyncControl
+                    offsetMs={lyricOffsetMs}
+                    onChange={handleChangeLyricOffset}
+                  />
+                </div>
+                <LyricThemePicker value={lyricTheme} onChange={handleChangeLyricTheme} />
+                <p
+                  id="nebula-fullscreen-lyrics-hint"
+                  className="text-center text-[11px] text-[#8a829e]"
+                >
+                  Press <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">T</kbd>{' '}
+                  for the next lyric theme,{' '}
+                  <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-white">Esc</kbd>{' '}
+                  to exit. Adjust sync in 0.1s steps for small offsets. Controls
+                  hide automatically — move the mouse, or tap ✥ on touch screens,
+                  to bring them back.
+                </p>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   );

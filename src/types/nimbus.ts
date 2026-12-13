@@ -1,5 +1,37 @@
 export type ThemeId = 'cloud' | 'mist' | 'daylight';
 
+export type LyricThemeId =
+  | 'tunnel'
+  | 'wall'
+  | 'wordwall'
+  | 'book'
+  | 'serif'
+  | 'trail'
+  | 'rocket'
+  | 'lowpoly'
+  | 'paper'
+  | 'starburst'
+  | 'romance'
+  | 'anchor'
+  | 'sphere'
+  | 'mountain'
+  | 'spawncam'
+  | 'grid'
+  | 'typewriter'
+  | 'bounce'
+  | 'rings'
+  | 'spotlight'
+  | 'pixel'
+  | 'waveform'
+  | 'domino'
+  | 'origami'
+  | 'constellation'
+  | 'brush'
+  | 'credits'
+  | 'snowfall'
+  | 'kaleidoscope'
+  | 'tetris';
+
 export type AdBlockerMode = 'auto' | 'manual';
 
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -122,16 +154,33 @@ export interface NimbusPreferences {
   ambient: AmbientConfig;
 }
 
+export interface LyricWordTiming {
+  text: string;
+  timeMs: number;
+  /** True word end (word-synced sources); falls back to the next word start. */
+  endMs?: number;
+}
+
 export interface LyricLine {
   timeMs: number;
   text: string;
+  /** True line end from word-synced sources (fixes trailing-word rushes). */
+  endMs?: number;
+  /** Word-level timings from enhanced LRC tags or a word-synced lyrics file. */
+  words?: LyricWordTiming[];
 }
 
 export interface LyricsResult {
   trackName: string;
   artistName: string;
+  /** Track length from the lyrics source (used to match the right edit). */
+  duration?: number;
   syncedLyrics: string | null;
   plainLyrics: string | null;
+  /** LRCLIB word-synced lyrics file (YAML) — true per-word timings. */
+  lyricsfile?: string | null;
+  hasWordSync?: boolean;
+  albumName?: string | null;
 }
 
 export interface TrackTasteStats {

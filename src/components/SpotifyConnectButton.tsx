@@ -1,18 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertCircle,
   CheckCircle2,
   Cookie,
+  Crown,
   ExternalLink,
   KeyRound,
-  LogIn,
+  Link2,
   LogOut,
 } from 'lucide-react';
 import {
+  beginAuthPopupUrl,
+  getAuthStatus,
   loginWithSpotifyTokenOrCookie,
   logoutAuth,
 } from '../services/nimbusMusicClient';
+import { resetSpotifyConnectAvailability } from '../services/spotifyConnectPlayer';
 import type { AccountProfile } from '../types/nimbus';
 import { CLOUD_SPRING, CloudButton, CloudModal } from './cloud/CloudPrimitives';
 
@@ -35,7 +39,97 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [credentialInput, setCredentialInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const pollRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pollRef.current !== null) window.clearInterval(pollRef.current);
+    };
+  }, []);
+
+  const stopPolling = () => {
+    if (pollRef.current !== null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    setOauthBusy(false);
+  };
+
+  const handleOAuthConnect = async () => {
+    if (oauthBusy) return;
+    setAuthError(null);
+    setOauthBusy(true);
+    try {
+      const res = await beginAuthPopupUrl();
+      if (!res.url) {
+        setOauthBusy(false);
+        setModalOpen(true);
+        setAuthError(
+          res.error ||
+            'One-click connect is unavailable here — use the advanced token sign-in below.',
+        );
+        return;
+      }
+
+      const popup = window.open(
+        res.url,
+        'nebula-spotify-connect',
+        'width=540,height=680,menubar=no,toolbar=no',
+      );
+      if (!popup) {
+        setOauthBusy(false);
+        setModalOpen(true);
+        setAuthError(
+          'Popup was blocked by the browser. Allow popups for this site, or use the advanced token sign-in.',
+        );
+        return;
+      }
+
+      const startedAt = Date.now();
+      pollRef.current = window.setInterval(() => {
+        void (async () => {
+          if (popup.closed || Date.now() - startedAt > 3 * 60 * 1000) {
+            stopPolling();
+            const status = await getAuthStatus().catch(() => null);
+            if (status?.connected && status.profile) {
+              resetSpotifyConnectAvailability();
+              onStatusChanged(true, status.profile, status.configured);
+              onShowToast(
+                `Connected as ${status.profile.displayName} — plays now record to your Spotify account`,
+              );
+              setModalOpen(false);
+            }
+            return;
+          }
+          try {
+            const status = await getAuthStatus().catch(() => null);
+            if (status?.connected && status.profile) {
+              stopPolling();
+              try {
+                popup.close();
+              } catch {
+                // Ignore cross-origin close failures
+              }
+              resetSpotifyConnectAvailability();
+              onStatusChanged(true, status.profile, status.configured);
+              onShowToast(
+                `Connected as ${status.profile.displayName} — plays now record to your Spotify account`,
+              );
+              setModalOpen(false);
+            }
+          } catch {
+            // Popup navigation cross-origin moments are expected; keep polling.
+          }
+        })();
+      }, 1500);
+    } catch {
+      setOauthBusy(false);
+      setModalOpen(true);
+      setAuthError('Could not start Spotify connect. Try the advanced token sign-in.');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +159,7 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
     setBusy(true);
     try {
       await logoutAuth();
+      resetSpotifyConnectAvailability();
       onStatusChanged(false, null, true);
       onShowToast('Signed out of Spotify');
     } finally {
@@ -73,30 +168,43 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
   };
 
   if (profile.connected) {
+    const isPremium = profile.product === 'premium';
     return (
       <div className="flex items-center gap-2">
         <motion.div
           initial={{ opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={CLOUD_SPRING}
-          className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white/90 border border-white shadow-xs"
+          title={
+            isPremium
+              ? 'Connected with Premium — music streams from Spotify and records to your account'
+              : 'Connected — full Spotify playback needs Premium; Nebula streams will be used meanwhile'
+          }
+          className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] py-1 pr-3 pl-1.5 backdrop-blur-md"
         >
           {profile.avatarUrl ? (
             <img
               src={profile.avatarUrl}
               alt={profile.displayName}
               referrerPolicy="no-referrer"
-              className="w-7 h-7 rounded-full object-cover border border-[#BFEFFF]"
+              className="h-7 w-7 rounded-full object-cover"
             />
           ) : (
-            <div className="w-7 h-7 rounded-full bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white flex items-center justify-center text-xs font-bold">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#ffd60a] text-xs font-bold text-white">
               {profile.displayName.slice(0, 1).toUpperCase()}
             </div>
           )}
-          <span className="text-xs font-semibold text-[#0F2942] max-w-[110px] truncate">
+          <span className="max-w-[110px] truncate text-xs font-semibold text-white">
             {profile.displayName}
           </span>
-          <CheckCircle2 className="w-3.5 h-3.5 text-[#2C92D5] shrink-0" />
+          {isPremium ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#ffd60a] px-2 py-0.5 text-[10px] font-bold text-white">
+              <Crown className="h-3 w-3" />
+              Premium
+            </span>
+          ) : (
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#ffd60a]" />
+          )}
         </motion.div>
 
         <CloudButton
@@ -104,11 +212,11 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
           size="sm"
           variant="soft"
           disabled={busy}
-          title="Sign out of Spotify"
-          aria-label="Sign out of Spotify"
+          title="Disconnect Spotify"
+          aria-label="Disconnect Spotify"
           onClick={() => void handleLogout()}
         >
-          <LogOut className="w-3.5 h-3.5" />
+          <LogOut className="h-3.5 w-3.5" />
         </CloudButton>
       </div>
     );
@@ -119,14 +227,14 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
       <CloudButton
         variant="primary"
         size="sm"
-        disabled={busy}
+        disabled={busy || oauthBusy}
         onClick={() => {
           setAuthError(null);
           setModalOpen(true);
         }}
       >
-        <LogIn className="w-3.5 h-3.5" />
-        <span>Spotify Login</span>
+        <Link2 className="h-4 w-4" />
+        <span>{oauthBusy ? 'Connecting…' : 'Connect Spotify'}</span>
       </CloudButton>
 
       <CloudModal
@@ -134,92 +242,116 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
         onClose={() => {
           if (!busy) setModalOpen(false);
         }}
-        title="Spotify Token / Cookie Login"
-        subtitle="Public playlists work without signing in. Paste your Spotify Web Token or sp_dc cookie to unlock your private playlists & liked songs."
+        title="Connect your Spotify account"
+        subtitle="Full songs stream from Spotify with no ads, and everything you listen to here is recorded on your own Spotify account. Nebula reconnects automatically on your next visit."
         maxWidthClass="max-w-lg"
       >
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 text-sm text-[#2A4C6E]">
-          <div className="space-y-2">
-            <label
-              htmlFor="nimbus-spotify-credential"
-              className="flex items-center gap-2 text-xs font-semibold text-[#0F2942]"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-[#2C92D5]" />
-              <span>Spotify Access Token (BQ...) or sp_dc Cookie</span>
-            </label>
-            <textarea
-              id="nimbus-spotify-credential"
-              value={credentialInput}
-              onChange={(e) => setCredentialInput(e.target.value)}
-              rows={3}
-              spellCheck={false}
-              autoComplete="off"
-              placeholder="Paste Bearer BQ... token, JSON snippet, or sp_dc=... cookie"
-              className="w-full rounded-3xl bg-white/95 border border-[#CBEBFF] focus:border-[#3EA2E3] focus:outline-none px-4 py-3 text-xs font-mono text-[#0F2942] placeholder:text-[#789AB8] shadow-inner resize-none"
-            />
-          </div>
+        <div className="space-y-4 text-sm">
+          <CloudButton
+            variant="primary"
+            size="lg"
+            className="w-full"
+            disabled={oauthBusy || busy}
+            onClick={() => void handleOAuthConnect()}
+          >
+            <Link2 className="h-4.5 w-4.5" />
+            <span>{oauthBusy ? 'Waiting for Spotify…' : 'Connect with Spotify'}</span>
+          </CloudButton>
+          <p className="-mt-2 text-center text-xs text-[#a7a7a7]">
+            Spotify Premium unlocks full-song playback through your account.
+            On a free plan, Nebula automatically switches to ad-free streams —
+            you will never hear an ad either way.
+          </p>
 
           {authError && (
-            <div className="p-3.5 rounded-3xl bg-[#FFF6F6] border border-[#F7D4D4] flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-[#C24141] shrink-0 mt-0.5" />
-              <p className="text-xs leading-relaxed text-[#5C2323]">{authError}</p>
+            <div className="flex items-start gap-2.5 rounded-lg border border-[#5a2b2b] bg-[#33191e] p-3.5">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#f3727f]" />
+              <p className="text-xs leading-relaxed text-[#f3c2c7]">{authError}</p>
             </div>
           )}
 
-          <div className="p-4 rounded-3xl bg-[#EDF8FF] border border-white space-y-2 text-xs leading-relaxed text-[#2A4C6E]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F2942]">
-                <Cookie className="w-3.5 h-3.5 text-[#2C92D5]" />
-                <span>How to copy your Spotify session token</span>
-              </span>
-              <a
-                href="https://open.spotify.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[#17669B] font-semibold hover:underline whitespace-nowrap"
-              >
-                <span>Open Spotify</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-            <ol className="list-decimal list-inside space-y-1 text-[#3A5F82]">
-              <li>
-                Sign in at <span className="font-semibold text-[#0F2942]">open.spotify.com</span>{' '}
-                and press <span className="font-semibold text-[#0F2942]">F12</span> (DevTools &rarr; Network).
-              </li>
-              <li>
-                Filter by <code className="bg-white px-1.5 py-0.5 rounded text-[#0F2942]">v1/me</code> or{' '}
-                <code className="bg-white px-1.5 py-0.5 rounded text-[#0F2942]">api/token</code>{' '}
-                (or refresh once).
-              </li>
-              <li>
-                Copy your <code className="bg-white px-1.5 py-0.5 rounded text-[#0F2942]">Authorization: Bearer BQ...</code>{' '}
-                token (verified directly from your browser so it never hits server rate limits) and paste it above.
-              </li>
-            </ol>
+          <div className="flex items-center gap-3 text-[11px] font-semibold tracking-wider text-[#727272] uppercase">
+            <span className="h-px flex-1 bg-white/10" />
+            <span>Advanced · token sign-in</span>
+            <span className="h-px flex-1 bg-white/10" />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <CloudButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => setModalOpen(false)}
-            >
-              Cancel
-            </CloudButton>
-            <CloudButton
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={busy || !credentialInput.trim()}
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>{busy ? 'Verifying...' : 'Sign In'}</span>
-            </CloudButton>
-          </div>
-        </form>
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 text-sm">
+            <div className="space-y-2">
+              <label
+                htmlFor="nebula-spotify-credential"
+                className="flex items-center gap-2 text-xs font-semibold text-white"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-[#ffd60a]" />
+                <span>Spotify Access Token (BQ...) or sp_dc Cookie</span>
+              </label>
+              <textarea
+                id="nebula-spotify-credential"
+                value={credentialInput}
+                onChange={(e) => setCredentialInput(e.target.value)}
+                rows={3}
+                spellCheck={false}
+                autoComplete="off"
+                placeholder="Paste Bearer BQ... token, JSON snippet, or sp_dc=... cookie"
+                className="w-full resize-none rounded-lg border border-white/10 bg-[#1a1a24] px-4 py-3 font-mono text-xs text-white shadow-inner placeholder:text-[#727272] focus:border-[#ffd60a] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-white/10 bg-white/[0.04] p-4 text-xs leading-relaxed text-[#b3b3b3]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                  <Cookie className="h-3.5 w-3.5 text-[#ffd60a]" />
+                  <span>How to copy your Spotify session token</span>
+                </span>
+                <a
+                  href="https://open.spotify.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-[#ffd60a] hover:underline"
+                >
+                  <span>Open Spotify</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+              <ol className="list-decimal space-y-1 pl-4 text-[#b3b3b3]">
+                <li>
+                  Sign in at <span className="font-semibold text-white">open.spotify.com</span>{' '}
+                  and press <span className="font-semibold text-white">F12</span> (DevTools → Network).
+                </li>
+                <li>
+                  Filter by <code className="rounded bg-white/10 px-1.5 py-0.5 text-white">v1/me</code> or{' '}
+                  <code className="rounded bg-white/10 px-1.5 py-0.5 text-white">api/token</code>{' '}
+                  (or refresh once).
+                </li>
+                <li>
+                  Copy your <code className="rounded bg-white/10 px-1.5 py-0.5 text-white">Authorization: Bearer BQ...</code>{' '}
+                  token and paste it above. Prefer the one-click connect above whenever
+                  possible — it stays signed in automatically.
+                </li>
+              </ol>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <CloudButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => setModalOpen(false)}
+              >
+                Cancel
+              </CloudButton>
+              <CloudButton
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={busy || !credentialInput.trim()}
+              >
+                <span>{busy ? 'Verifying...' : 'Sign In'}</span>
+              </CloudButton>
+            </div>
+          </form>
+        </div>
       </CloudModal>
     </>
   );

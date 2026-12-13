@@ -20,13 +20,16 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  LyricLine,
+  LyricThemeId,
   LyricsResult,
   RepeatMode,
   SleepTimerMode,
   SpotifyTrack,
 } from '../types/nimbus';
 import { CLOUD_SPRING, CloudButton } from './cloud/CloudPrimitives';
+import { LyricsStage } from './LyricsStage';
+import { parseLyricsResult } from '../lyrics/lyrics';
+import { cleanAlbum, publicPlaybackLabel } from '../utils/sourceLabel';
 
 interface MusicFlipCardModalProps {
   open: boolean;
@@ -43,6 +46,8 @@ interface MusicFlipCardModalProps {
   isLiked: boolean;
   lyrics: LyricsResult | null;
   lyricsLoading: boolean;
+  lyricTheme?: LyricThemeId;
+  lyricOffsetMs?: number;
   playbackSourceLabel: string;
   onTogglePlay: () => void;
   onSkipPrev: () => void;
@@ -79,23 +84,6 @@ function formatClock(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function parseSyncedLrc(lrc: string): LyricLine[] {
-  const lines: LyricLine[] = [];
-  const regex = /\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\]\s*(.*)/;
-  for (const raw of lrc.split('\n')) {
-    const m = regex.exec(raw.trim());
-    if (!m) continue;
-    const min = Number(m[1]);
-    const sec = Number(m[2]);
-    const msPart = m[3] ? Number(m[3].padEnd(3, '0')) : 0;
-    const text = m[4].trim();
-    if (text) {
-      lines.push({ timeMs: min * 60000 + sec * 1000 + msPart, text });
-    }
-  }
-  return lines.sort((a, b) => a.timeMs - b.timeMs);
-}
-
 export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
   open,
   onClose,
@@ -111,6 +99,8 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
   isLiked,
   lyrics,
   lyricsLoading,
+  lyricTheme = 'tunnel',
+  lyricOffsetMs = 0,
   playbackSourceLabel,
   onTogglePlay,
   onSkipPrev,
@@ -130,7 +120,6 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
   const [copiedLyrics, setCopiedLyrics] = useState(false);
   const [showSleepMenu, setShowSleepMenu] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, glareX: 50, glareY: 50 });
-  const activeLineRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -147,32 +136,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  const syncedLines = useMemo(() => {
-    if (!lyrics?.syncedLyrics) return [];
-    return parseSyncedLrc(lyrics.syncedLyrics);
-  }, [lyrics?.syncedLyrics]);
-
-  const activeLineIndex = useMemo(() => {
-    if (syncedLines.length === 0) return -1;
-    let idx = -1;
-    for (let i = 0; i < syncedLines.length; i++) {
-      if (progressMs >= syncedLines[i].timeMs - 150) {
-        idx = i;
-      } else {
-        break;
-      }
-    }
-    return idx;
-  }, [syncedLines, progressMs]);
-
-  useEffect(() => {
-    if (flipped && activeLineRef.current) {
-      activeLineRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }
-  }, [flipped, activeLineIndex]);
+  const syncedLines = useMemo(() => parseLyricsResult(lyrics), [lyrics]);
 
   const copyableLyricsText = useMemo(() => {
     if (syncedLines.length > 0) {
@@ -215,7 +179,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={onClose}
-          className="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-6 bg-[#5BB4E6]/40 backdrop-blur-md"
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-md"
         >
           <motion.div
             initial={{ opacity: 0, y: 40, scale: 0.92 }}
@@ -223,16 +187,16 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
             exit={{ opacity: 0, y: 36, scale: 0.94 }}
             transition={CLOUD_SPRING}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[460px] max-h-[92vh] overflow-y-auto cloud-surface-solid cloud-silhouette p-6 sm:p-8 text-[#0F2942]"
+            className="relative w-full max-w-[460px] max-h-[92vh] overflow-y-auto cloud-surface-solid cloud-silhouette p-6 sm:p-8 text-white"
           >
             {/* Header row */}
             <div className="flex items-center justify-between gap-3 mb-4">
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#2C92D5]">
-                  {playbackSourceLabel}
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#ffd60a]">
+                  {publicPlaybackLabel(playbackSourceLabel)}
                 </div>
-                <div className="text-xs text-[#4E6F8E] truncate">
-                  {track.album}
+                <div className="text-xs text-[#b3b3b3] truncate">
+                  {cleanAlbum(track.album) ?? track.artists.join(', ')}
                 </div>
               </div>
 
@@ -282,7 +246,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                     ? { repeat: Infinity, duration: 2.8, ease: 'easeInOut' }
                     : { duration: 0.3 }
                 }
-                className="pointer-events-none absolute -inset-3 rounded-[44px] bg-gradient-to-tr from-[#7CCCF2]/60 via-[#B8E8FF]/55 to-[#3EA2E3]/50 blur-xl"
+                className="pointer-events-none absolute -inset-3 rounded-[44px] bg-[#26262b] blur-xl"
               />
 
               <motion.div
@@ -303,11 +267,11 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                 }}
               >
                 {/* FRONT FACE: MUSIC PICTURE */}
-                <div className="absolute inset-0 backface-hidden rounded-[36px] overflow-hidden border-2 border-white shadow-[0_18px_40px_-14px_rgba(35,126,192,0.42)] bg-gradient-to-br from-[#DAF2FF] to-[#B6E5FF] group">
+                <div className="absolute inset-0 backface-hidden rounded-[36px] overflow-hidden border-2 border-white/10 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.45)] bg-[#26262b] group">
                   {track.albumArt ? (
                     <motion.img
                       src={track.albumArt}
-                      alt={track.album}
+                      alt={cleanAlbum(track.album) ?? track.name}
                       referrerPolicy="no-referrer"
                       animate={
                         isPlaying && !prefersReduced
@@ -322,23 +286,14 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#2484C4]">
+                    <div className="w-full h-full flex items-center justify-center text-[#ffd60a]">
                       <Music className="w-20 h-20" />
                     </div>
                   )}
 
-                  {/* Specular sky glare following cursor */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                    style={{
-                      background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0) 60%)`,
-                    }}
-                  />
-
                   {/* Subtle floating flip cue */}
-                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white/88 backdrop-blur-md border border-white text-[11px] font-semibold text-[#114A76] shadow-sm flex items-center gap-1.5 whitespace-nowrap">
-                    <RotateCw className="w-3 h-3 text-[#2C92D5]" />
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white/[0.07] backdrop-blur-md border border-white/10 text-[11px] font-semibold text-white shadow-sm flex items-center gap-1.5 whitespace-nowrap">
+                    <RotateCw className="w-3 h-3 text-[#ffd60a]" />
                     <span>Click cover to flip for lyrics</span>
                   </div>
                 </div>
@@ -346,10 +301,10 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                 {/* BACK FACE: SYNCED LYRICS */}
                 <div
                   style={{ transform: 'rotateY(180deg)' }}
-                  className="absolute inset-0 backface-hidden rounded-[36px] border-2 border-white bg-gradient-to-b from-[#F8FCFF] to-[#E5F6FF] shadow-[0_18px_40px_-14px_rgba(35,126,192,0.35)] p-5 flex flex-col"
+                  className="absolute inset-0 backface-hidden rounded-[36px] border-2 border-white/10 bg-[#171717] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.45)] p-5 flex flex-col"
                 >
-                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#D2EEFF]">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#17669B]">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#ffd60a]">
                       <Mic2 className="w-3.5 h-3.5" />
                       <span>
                         {syncedLines.length > 0 ? 'Synced Lyrics' : 'Lyrics'}
@@ -367,18 +322,18 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                             setCopiedLyrics(true);
                             window.setTimeout(() => setCopiedLyrics(false), 1800);
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 hover:bg-white border border-[#CFEAFF] text-[11px] font-semibold text-[#17669B] cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-[#ffd60a] cursor-pointer transition-colors"
                           title="Copy lyrics to clipboard"
                         >
                           {copiedLyrics ? (
-                            <Check className="w-3 h-3 text-[#2C92D5]" />
+                            <Check className="w-3 h-3 text-[#ffd60a]" />
                           ) : (
                             <Copy className="w-3 h-3" />
                           )}
                           <span>{copiedLyrics ? 'Copied' : 'Copy'}</span>
                         </button>
                       )}
-                      <span className="text-[11px] font-medium text-[#527494] flex items-center gap-1">
+                      <span className="text-[11px] font-medium text-[#b3b3b3] flex items-center gap-1">
                         <RotateCw className="w-3 h-3" />
                         Tap to flip
                       </span>
@@ -386,44 +341,23 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                   </div>
 
                   <div
-                    className="flex-1 overflow-y-auto pr-1 space-y-2"
+                    className="min-h-0 flex-1"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {lyricsLoading ? (
-                      <div className="h-full flex items-center justify-center text-xs text-[#4E6F8E]">
-                        Loading lyrics from the sky...
-                      </div>
-                    ) : syncedLines.length > 0 ? (
-                      syncedLines.map((line, i) => {
-                        const isActive = i === activeLineIndex;
-                        return (
-                          <button
-                            key={`${line.timeMs}_${i}`}
-                            ref={isActive ? activeLineRef : undefined}
-                            type="button"
-                            onClick={() => onSeek(line.timeMs)}
-                            className={`w-full text-left px-3 py-1.5 rounded-2xl transition-colors cursor-pointer font-display ${
-                              isActive
-                                ? 'text-base sm:text-lg font-bold text-[#0F2942] bg-white shadow-xs'
-                                : 'text-sm text-[#365B7D] hover:bg-white/60'
-                            }`}
-                          >
-                            {line.text}
-                          </button>
-                        );
-                      })
-                    ) : lyrics?.plainLyrics ? (
-                      <div className="whitespace-pre-line font-display text-sm leading-relaxed text-[#1B3E5E]">
-                        {lyrics.plainLyrics}
-                      </div>
-                    ) : (
-                      <div
-                        onClick={() => setFlipped(false)}
-                        className="h-full flex flex-col items-center justify-center text-center px-4 text-xs text-[#4E6F8E] cursor-pointer"
-                      >
-                        No lyrics found for this track yet. Tap anywhere to flip back to cover.
-                      </div>
-                    )}
+                    <LyricsStage
+                      syncedLines={syncedLines}
+                      plainLyrics={lyrics?.plainLyrics ?? null}
+                      loading={lyricsLoading}
+                      progressMs={progressMs}
+                      isPlaying={isPlaying}
+                      syncOffsetMs={lyricOffsetMs}
+                      theme={lyricTheme}
+                      onSeek={onSeek}
+                      backdropUrl={track.albumArt}
+                      emptyText="No lyrics found for this track yet."
+                      className="h-full"
+                      announce={false}
+                    />
                   </div>
                 </div>
               </motion.div>
@@ -432,10 +366,10 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
             {/* Track Title, Artist Links, Like */}
             <div className="flex items-start justify-between gap-3 mb-4">
               <div className="min-w-0 flex-1">
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F2942] truncate">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-white truncate">
                   {track.name}
                 </h2>
-                <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-[#4E6F8E] mt-0.5">
+                <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-[#b3b3b3] mt-0.5">
                   {track.artists.map((artistName, i) => (
                     <React.Fragment key={`${artistName}_${i}`}>
                       {i > 0 && <span>,</span>}
@@ -445,7 +379,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                           onSelectArtist(artistName, track.artistIds?.[i]);
                           onClose();
                         }}
-                        className="hover:text-[#17669B] hover:underline cursor-pointer truncate font-medium"
+                        className="hover:text-[#ffd60a] hover:underline cursor-pointer truncate font-medium"
                       >
                         {artistName}
                       </button>
@@ -470,7 +404,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                 >
                   <Heart
                     className={`w-4 h-4 ${
-                      isLiked ? 'fill-[#2C92D5] text-[#2C92D5]' : 'text-[#4E6F8E]'
+                      isLiked ? 'fill-[#ffd60a] text-[#ffd60a]' : 'text-[#b3b3b3]'
                     }`}
                   />
                 </motion.span>
@@ -480,9 +414,9 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
             {/* Progress Scrubber */}
             <div className="space-y-1.5 mb-4">
               <div className="relative h-4 flex items-center">
-                <div className="w-full h-2 bg-[#DCF2FF] rounded-full overflow-hidden border border-white">
+                <div className="w-full h-2 bg-white/[0.10] rounded-full overflow-hidden border border-white/10">
                   <div
-                    className="h-full bg-gradient-to-r from-[#64BAE8] to-[#237EC0] rounded-full transition-all duration-150"
+                    className="h-full bg-[#ffd60a] rounded-full transition-all duration-150"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -496,7 +430,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
               </div>
-              <div className="flex justify-between text-[11px] font-mono-tabular text-[#527494]">
+              <div className="flex justify-between text-[11px] font-mono-tabular text-[#b3b3b3]">
                 <span>{formatClock(progressMs)}</span>
                 <span>{formatClock(safeDuration)}</span>
               </div>
@@ -564,8 +498,8 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
             </div>
 
             {/* Extra Spotify Controls: Vibe Tempo, Sleep Timer, Share */}
-            <div className="relative pt-3 border-t border-[#E3F3FF] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-0.5 bg-[#EBF7FF] p-1 rounded-full">
+            <div className="relative pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-0.5 bg-white/[0.10] p-1 rounded-full">
                 {SPEED_OPTIONS.map((opt) => (
                   <button
                     key={opt.rate}
@@ -574,8 +508,8 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                     onClick={() => onChangePlaybackRate(opt.rate)}
                     className={`px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       playbackRate === opt.rate
-                        ? 'bg-[#2C92D5] text-white'
-                        : 'text-[#365B7D] hover:text-[#0F2942]'
+                        ? 'bg-[#ffd60a] text-black'
+                        : 'text-[#b3b3b3] hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -614,7 +548,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                   }}
                 >
                   {copied ? (
-                    <Check className="w-3.5 h-3.5 text-[#2C92D5]" />
+                    <Check className="w-3.5 h-3.5 text-[#ffd60a]" />
                   ) : (
                     <Share2 className="w-3.5 h-3.5" />
                   )}
@@ -622,7 +556,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
               </div>
 
               {showSleepMenu && (
-                <div className="w-full mt-2 p-2 rounded-2xl bg-[#F0F9FF] border border-white flex flex-wrap items-center justify-end gap-1.5">
+                <div className="w-full mt-2 p-2 rounded-2xl bg-white/[0.10] border border-white/10 flex flex-wrap items-center justify-end gap-1.5">
                   {SLEEP_OPTIONS.map((opt) => (
                     <button
                       key={opt.id}
@@ -633,8 +567,8 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                       }}
                       className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer ${
                         sleepTimer === opt.id
-                          ? 'bg-[#2C92D5] text-white'
-                          : 'bg-white text-[#17669B] hover:bg-[#DDF2FF]'
+                          ? 'bg-[#ffd60a] text-black'
+                          : 'bg-white/[0.07] text-[#ffd60a] hover:bg-white/[0.10]'
                       }`}
                     >
                       {opt.label}

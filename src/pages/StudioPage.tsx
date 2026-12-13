@@ -1,14 +1,12 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import {
-  Cloud,
+  AudioLines,
   Disc,
   Droplets,
   Flame,
   Shield,
   ShieldCheck,
   SkipForward,
-  Trash2,
-  Upload,
   Zap,
 } from 'lucide-react';
 import type {
@@ -39,6 +37,28 @@ interface StudioPageProps {
   onClearCustomBg: () => void;
 }
 
+const LAYERS: Array<{
+  id: 'rainLevel' | 'vinylLevel' | 'hearthLevel';
+  label: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    id: 'rainLevel',
+    label: 'Rain (~1100Hz)',
+    icon: <Droplets className="h-4 w-4 text-[#ffd60a]" />,
+  },
+  {
+    id: 'vinylLevel',
+    label: 'Vinyl (~1600Hz)',
+    icon: <Disc className="h-4 w-4 text-[#ffd60a]" />,
+  },
+  {
+    id: 'hearthLevel',
+    label: 'Hearth (~280Hz)',
+    icon: <Flame className="h-4 w-4 text-[#ffd60a]" />,
+  },
+];
+
 export const StudioPage: React.FC<StudioPageProps> = ({
   mode,
   onChangeMode,
@@ -49,89 +69,74 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   hasActiveAd,
   onSkipAdNow,
   onSimulateAd,
-  theme,
-  onChangeTheme,
   ambient,
   onChangeAmbient,
-  hasCustomBg,
-  customBgName,
-  onUploadCustomBg,
-  onClearCustomBg,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
   const updateAmbient = (patch: Partial<AmbientConfig>) => {
     onChangeAmbient({ ...ambient, ...patch });
   };
 
   return (
     <div className="space-y-6">
-      <CloudCard className="p-6 sm:p-7">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F2942]">
-          Ad-Shield &amp; Atmosphere Studio
-        </h1>
-        <p className="text-xs sm:text-sm text-[#4E6F8E] mt-1">
-          Configure client-side ad shielding, Web Audio rain/vinyl/hearth layers, and sky fog density.
+      <div>
+        <h1 className="text-2xl font-bold text-white sm:text-3xl">Studio</h1>
+        <p className="mt-1 text-sm text-[#b3b3b3]">
+          Configure client-side ad shielding and Web Audio ambience layers.
         </p>
-      </CloudCard>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Ad-Shield Panel */}
-        <CloudCard className="p-6 space-y-5">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        {/* Ad-Shield panel */}
+        <CloudCard className="space-y-5 p-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#E4F6FF] text-[#2484C4] flex items-center justify-center border border-white">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.10] text-[#ffd60a]">
                 {hasActiveAd ? (
-                  <Shield className="w-5 h-5" />
+                  <Shield className="h-5 w-5" />
                 ) : (
-                  <ShieldCheck className="w-5 h-5" />
+                  <ShieldCheck className="h-5 w-5" />
                 )}
               </div>
               <div>
-                <h2 className="font-display text-lg font-semibold text-[#0F2942]">
-                  Ad-Shield Control
-                </h2>
-                <p className="text-xs text-[#4E6F8E]">
+                <h2 className="text-lg font-bold text-white">Ad-Shield Control</h2>
+                <p className="text-xs text-[#b3b3b3]">
                   Client-side mute, chord bridge &amp; skip
                 </p>
               </div>
             </div>
 
             <div className="text-right">
-              <div className="text-[11px] text-[#527494]">Blocked total</div>
-              <div className="font-display text-2xl font-bold font-mono-tabular text-[#0F2942]">
-                {adsBlockedTotal}
-              </div>
+              <div className="text-[11px] text-[#b3b3b3]">Blocked total</div>
+              <div className="text-2xl font-bold text-white">{adsBlockedTotal}</div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {hasActiveAd && (
               <CloudButton variant="primary" size="sm" onClick={onSkipAdNow}>
-                <SkipForward className="w-4 h-4" />
+                <SkipForward className="h-4 w-4" />
                 <span>Skip Ad Now</span>
               </CloudButton>
             )}
             <CloudButton variant="shield" size="sm" onClick={onSimulateAd}>
-              <Zap className="w-3.5 h-3.5" />
+              <Zap className="h-3.5 w-3.5" />
               <span>Test Ad Skip</span>
             </CloudButton>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => onChangeMode('auto')}
-              className={`text-left p-4 rounded-2xl border cursor-pointer transition-all ${
+              aria-pressed={mode === 'auto'}
+              className={`cursor-pointer rounded-2xl border p-4 text-left transition-colors ${
                 mode === 'auto'
-                  ? 'bg-[#E4F5FF] border-[#78C7F0]'
-                  : 'bg-white/75 border-white hover:bg-white'
+                  ? 'border-white/20 bg-white/[0.10]'
+                  : 'border-white/10 bg-white/[0.07] hover:bg-white/[0.12]'
               }`}
             >
-              <div className="font-display text-sm font-semibold text-[#0F2942]">
-                Auto Blocker
-              </div>
-              <p className="text-xs text-[#4E6F8E] mt-1">
+              <div className="text-sm font-bold text-white">Auto Blocker</div>
+              <p className="mt-1 text-xs text-[#b3b3b3]">
                 Mutes &amp; skips within 1s, continues music
               </p>
             </button>
@@ -139,41 +144,40 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             <button
               type="button"
               onClick={() => onChangeMode('manual')}
-              className={`text-left p-4 rounded-2xl border cursor-pointer transition-all ${
+              aria-pressed={mode === 'manual'}
+              className={`cursor-pointer rounded-2xl border p-4 text-left transition-colors ${
                 mode === 'manual'
-                  ? 'bg-[#E4F5FF] border-[#78C7F0]'
-                  : 'bg-white/75 border-white hover:bg-white'
+                  ? 'border-white/20 bg-white/[0.10]'
+                  : 'border-white/10 bg-white/[0.07] hover:bg-white/[0.12]'
               }`}
             >
-              <div className="font-display text-sm font-semibold text-[#0F2942]">
-                Manual Blocker
-              </div>
-              <p className="text-xs text-[#4E6F8E] mt-1">
+              <div className="text-sm font-bold text-white">Manual Blocker</div>
+              <p className="mt-1 text-xs text-[#b3b3b3]">
                 Flags ad, shows instant Skip Ad button
               </p>
             </button>
           </div>
 
           {mode === 'manual' && (
-            <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/80 border border-white cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.07] p-3.5">
               <input
                 type="checkbox"
                 checked={muteWhileManualWaiting}
                 onChange={(e) => onToggleMuteManual(e.target.checked)}
-                className="w-4 h-4 accent-[#2C92D5]"
+                className="h-4 w-4 accent-[#ffd60a]"
               />
-              <span className="text-xs font-medium text-[#1F3F5E]">
+              <span className="text-xs font-medium text-white">
                 Mute ad audio while waiting for Skip Ad
               </span>
             </label>
           )}
 
           <div>
-            <h3 className="text-xs font-semibold text-[#365B7D] mb-2">
+            <h3 className="mb-2 text-xs font-semibold text-[#b3b3b3]">
               Recent activity log
             </h3>
             {recentEvents.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-white/65 border border-white text-xs text-[#547594] text-center">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 text-center text-xs text-[#b3b3b3]">
                 No ads intercepted yet.
               </div>
             ) : (
@@ -181,14 +185,12 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                 {recentEvents.slice(0, 5).map((ev) => (
                   <li
                     key={ev.id}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-2xl bg-white/80 border border-white text-xs"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.07] px-3.5 py-2 text-xs"
                   >
-                    <span className="truncate text-[#0F2942]">
-                      {ev.label} · <span className="text-[#4E6F8E]">{ev.action}</span>
+                    <span className="truncate text-white">
+                      {ev.label} · <span className="text-[#b3b3b3]">{ev.action}</span>
                     </span>
-                    <span className="font-mono-tabular text-[#547594] shrink-0">
-                      {ev.timestamp}
-                    </span>
+                    <span className="shrink-0 text-[#b3b3b3]">{ev.timestamp}</span>
                   </li>
                 ))}
               </ul>
@@ -196,198 +198,46 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           </div>
         </CloudCard>
 
-        {/* Fog + Web Audio Ambience Panel */}
-        <CloudCard className="p-6 space-y-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold text-[#0F2942] flex items-center gap-2">
-              <Cloud className="w-5 h-5 text-[#2C92D5]" />
-              <span>Sky &amp; Web Audio Mixer</span>
-            </h2>
-            <div className="flex items-center gap-1.5">
-              {(['cloud', 'mist', 'daylight'] as ThemeId[]).map((t) => (
-                <CloudButton
-                  key={t}
-                  size="sm"
-                  variant={theme === t ? 'primary' : 'soft'}
-                  onClick={() => onChangeTheme(t)}
-                  className="capitalize"
-                >
-                  {t}
-                </CloudButton>
-              ))}
-            </div>
+        {/* Ambience panel */}
+        <CloudCard className="space-y-5 p-6">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-white">
+            <AudioLines className="h-5 w-5 text-[#ffd60a]" />
+            <span>Ambience &amp; Web Audio Mixer</span>
+          </h2>
+
+          <div className="space-y-3.5 rounded-2xl border border-white/10 bg-white/[0.07] p-4">
+            {LAYERS.map((layer) => (
+              <div key={layer.id} className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 text-xs font-medium text-[#b3b3b3]">
+                  {layer.icon}
+                  <span>{layer.label}</span>
+                </span>
+                <div className="flex w-48 items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    value={ambient[layer.id]}
+                    aria-label={layer.label}
+                    onChange={(e) =>
+                      updateAmbient({ [layer.id]: Number(e.target.value) })
+                    }
+                    className="flex-1 cursor-pointer accent-[#ffd60a]"
+                  />
+                  <span className="w-9 text-right text-xs text-[#b3b3b3]">
+                    {Math.round(ambient[layer.id] * 100)}%
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div className="p-4 rounded-2xl bg-white/75 border border-white space-y-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-[#2C4D6E]">
-                Fog Density (Scrim)
-              </span>
-              <div className="flex items-center gap-3 w-48">
-                <input
-                  type="range"
-                  min={0.04}
-                  max={0.68}
-                  step={0.02}
-                  value={ambient.scrimOpacity}
-                  onChange={(e) =>
-                    updateAmbient({ scrimOpacity: Number(e.target.value) })
-                  }
-                  className="flex-1 accent-[#2C92D5] cursor-pointer"
-                />
-                <span className="text-xs font-mono-tabular text-[#4E6F8E] w-9 text-right">
-                  {Math.round(ambient.scrimOpacity * 100)}%
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-[#2C4D6E]">
-                Backdrop Softness
-              </span>
-              <div className="flex items-center gap-3 w-48">
-                <input
-                  type="range"
-                  min={0}
-                  max={6}
-                  step={0.5}
-                  value={ambient.backdropBlur}
-                  onChange={(e) =>
-                    updateAmbient({ backdropBlur: Number(e.target.value) })
-                  }
-                  className="flex-1 accent-[#2C92D5] cursor-pointer"
-                />
-                <span className="text-xs font-mono-tabular text-[#4E6F8E] w-9 text-right">
-                  {ambient.backdropBlur}x
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-[#2C4D6E]">
-                Sky Particles
-              </span>
-              <div className="flex items-center gap-1.5">
-                {(['none', 'drizzle', 'motes'] as const).map((pt) => (
-                  <CloudButton
-                    key={pt}
-                    size="sm"
-                    variant={ambient.particleType === pt ? 'primary' : 'soft'}
-                    onClick={() => updateAmbient({ particleType: pt })}
-                    className="capitalize"
-                  >
-                    {pt}
-                  </CloudButton>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-white/75 border border-white space-y-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-[#2C4D6E] flex items-center gap-2">
-                <Droplets className="w-4 h-4 text-[#2C92D5]" />
-                <span>Rain (~1100Hz)</span>
-              </span>
-              <div className="flex items-center gap-3 w-48">
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.02}
-                  value={ambient.rainLevel}
-                  onChange={(e) =>
-                    updateAmbient({ rainLevel: Number(e.target.value) })
-                  }
-                  className="flex-1 accent-[#2C92D5] cursor-pointer"
-                />
-                <span className="text-xs font-mono-tabular text-[#4E6F8E] w-9 text-right">
-                  {Math.round(ambient.rainLevel * 100)}%
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-[#2C4D6E] flex items-center gap-2">
-                <Disc className="w-4 h-4 text-[#2C92D5]" />
-                <span>Vinyl (~1600Hz)</span>
-              </span>
-              <div className="flex items-center gap-3 w-48">
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.02}
-                  value={ambient.vinylLevel}
-                  onChange={(e) =>
-                    updateAmbient({ vinylLevel: Number(e.target.value) })
-                  }
-                  className="flex-1 accent-[#2C92D5] cursor-pointer"
-                />
-                <span className="text-xs font-mono-tabular text-[#4E6F8E] w-9 text-right">
-                  {Math.round(ambient.vinylLevel * 100)}%
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-medium text-[#2C4D6E] flex items-center gap-2">
-                <Flame className="w-4 h-4 text-[#2C92D5]" />
-                <span>Hearth (~280Hz)</span>
-              </span>
-              <div className="flex items-center gap-3 w-48">
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.02}
-                  value={ambient.hearthLevel}
-                  onChange={(e) =>
-                    updateAmbient({ hearthLevel: Number(e.target.value) })
-                  }
-                  className="flex-1 accent-[#2C92D5] cursor-pointer"
-                />
-                <span className="text-xs font-mono-tabular text-[#4E6F8E] w-9 text-right">
-                  {Math.round(ambient.hearthLevel * 100)}%
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-white/75 border border-white flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-[#4E6F8E]">
-              {hasCustomBg
-                ? `Backdrop: ${customBgName || 'Custom sky'}`
-                : 'Upload custom sky image or video (IndexedDB)'}
-            </span>
-            <div className="flex items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,video/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) onUploadCustomBg(file);
-                  e.target.value = '';
-                }}
-              />
-              <CloudButton
-                size="sm"
-                variant="soft"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload Sky</span>
-              </CloudButton>
-              {hasCustomBg && (
-                <CloudButton size="sm" variant="ghost" onClick={onClearCustomBg}>
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Clear</span>
-                </CloudButton>
-              )}
-            </div>
-          </div>
+          <p className="text-xs text-[#727272]">
+            Ambience layers are generated locally with the Web Audio API and mix
+            underneath any track. You can also toggle them quickly from the Home
+            page chips.
+          </p>
         </CloudCard>
       </div>
     </div>

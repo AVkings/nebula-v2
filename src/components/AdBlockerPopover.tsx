@@ -54,7 +54,7 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-[110] flex items-start justify-center sm:justify-end p-4 sm:pt-20 sm:pr-8 bg-[#5BB4E6]/32 backdrop-blur-sm"
+          className="fixed inset-0 z-[110] flex items-start justify-center sm:justify-end p-4 sm:pt-20 sm:pr-8 bg-black/70 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
@@ -63,11 +63,11 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
             exit={{ opacity: 0, scale: 0.94, y: -10 }}
             transition={CLOUD_SPRING}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md max-h-[84vh] overflow-y-auto cloud-surface-solid cloud-blob-card p-6 sm:p-7 text-[#0F2942]"
+            className="relative w-full max-w-md max-h-[84vh] overflow-y-auto cloud-surface-solid cloud-blob-card p-6 sm:p-7 text-white"
           >
             <div className="flex items-start justify-between gap-4 mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full flex items-center justify-center bg-[#E4F6FF] text-[#2484C4] border border-white shadow-sm shrink-0">
+                <div className="w-11 h-11 rounded-full flex items-center justify-center bg-white/[0.10] text-[#ffd60a] border border-white/10 shadow-sm shrink-0">
                   {hasActiveAd ? (
                     <Shield className="w-5 h-5" />
                   ) : (
@@ -75,10 +75,10 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                   )}
                 </div>
                 <div>
-                  <h2 className="font-display text-lg font-semibold text-[#0F2942] leading-tight">
+                  <h2 className="font-display text-lg font-semibold text-white leading-tight">
                     Ad-Shield
                   </h2>
-                  <p className="text-xs text-[#4E6F8E] mt-0.5">
+                  <p className="text-xs text-[#b3b3b3] mt-0.5">
                     Client-side mute, chord bridge &amp; skip
                   </p>
                 </div>
@@ -95,12 +95,12 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
               </CloudButton>
             </div>
 
-            <div className="p-4 mb-5 bg-[#EFF9FF] border border-white rounded-3xl flex items-center justify-between gap-3">
+            <div className="p-4 mb-5 bg-white/[0.10] border border-white/10 rounded-2xl flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-medium text-[#4E6F8E]">
+                <div className="text-xs font-medium text-[#b3b3b3]">
                   Ads blocked &amp; skipped
                 </div>
-                <div className="font-display text-2xl font-bold text-[#0F2942] font-mono-tabular mt-0.5">
+                <div className="font-display text-2xl font-bold text-white font-mono-tabular mt-0.5">
                   {adsBlockedTotal}
                 </div>
               </div>
@@ -126,23 +126,23 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                 whileTap={{ scale: 0.97 }}
                 transition={CLOUD_SPRING}
                 onClick={() => onChangeMode('auto')}
-                className={`text-left p-4 rounded-3xl border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#17669B] ${
+                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
                   mode === 'auto'
-                    ? 'bg-[#E4F5FF] border-[#78C7F0] shadow-sm'
-                    : 'bg-white/75 border-white hover:bg-white'
+                    ? 'bg-white/[0.10] border-white/20 shadow-sm'
+                    : 'bg-white/[0.07] border-white/10 hover:bg-white/[0.12]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="font-display text-sm font-semibold text-[#0F2942]">
+                  <span className="font-display text-sm font-semibold text-white">
                     Auto Blocker
                   </span>
                   <ShieldCheck
                     className={`w-4 h-4 shrink-0 ${
-                      mode === 'auto' ? 'text-[#2484C4]' : 'text-[#6686A4]'
+                      mode === 'auto' ? 'text-[#ffd60a]' : 'text-[#b3b3b3]'
                     }`}
                   />
                 </div>
-                <p className="text-xs text-[#4E6F8E] leading-relaxed">
+                <p className="text-xs text-[#b3b3b3] leading-relaxed">
                   Mutes &amp; skips within 1s, continues music
                 </p>
               </motion.button>
@@ -153,23 +153,23 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                 whileTap={{ scale: 0.97 }}
                 transition={CLOUD_SPRING}
                 onClick={() => onChangeMode('manual')}
-                className={`text-left p-4 rounded-3xl border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#17669B] ${
+                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
                   mode === 'manual'
-                    ? 'bg-[#E4F5FF] border-[#78C7F0] shadow-sm'
-                    : 'bg-white/75 border-white hover:bg-white'
+                    ? 'bg-white/[0.10] border-white/20 shadow-sm'
+                    : 'bg-white/[0.07] border-white/10 hover:bg-white/[0.12]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="font-display text-sm font-semibold text-[#0F2942]">
+                  <span className="font-display text-sm font-semibold text-white">
                     Manual Blocker
                   </span>
                   <Shield
                     className={`w-4 h-4 shrink-0 ${
-                      mode === 'manual' ? 'text-[#2484C4]' : 'text-[#6686A4]'
+                      mode === 'manual' ? 'text-[#ffd60a]' : 'text-[#b3b3b3]'
                     }`}
                   />
                 </div>
-                <p className="text-xs text-[#4E6F8E] leading-relaxed">
+                <p className="text-xs text-[#b3b3b3] leading-relaxed">
                   Flags ad, shows instant Skip Ad button
                 </p>
               </motion.button>
@@ -182,15 +182,15 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={CLOUD_SPRING}
-                  className="flex items-center gap-3 p-3.5 mb-4 rounded-2xl bg-white/85 border border-white cursor-pointer select-none"
+                  className="flex items-center gap-3 p-3.5 mb-4 rounded-2xl bg-white/[0.07] border border-white/10 cursor-pointer select-none"
                 >
                   <input
                     type="checkbox"
                     checked={muteWhileManualWaiting}
                     onChange={(e) => onToggleMuteManual(e.target.checked)}
-                    className="w-4 h-4 accent-[#2C92D5] rounded cursor-pointer"
+                    className="w-4 h-4 accent-[#ffd60a] rounded cursor-pointer"
                   />
-                  <span className="text-xs font-medium text-[#1F3F5E]">
+                  <span className="text-xs font-medium text-white">
                     Mute ad audio while waiting for Skip Ad
                   </span>
                 </motion.label>
@@ -199,14 +199,14 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
 
             <div>
               <div className="flex items-center justify-between mb-2.5 px-1">
-                <h3 className="text-xs font-semibold text-[#365B7D]">
+                <h3 className="text-xs font-semibold text-[#b3b3b3]">
                   Recent activity log
                 </h3>
-                <span className="text-xs text-[#6686A4]">Last 5 events</span>
+                <span className="text-xs text-[#b3b3b3]">Last 5 events</span>
               </div>
 
               {visibleEvents.length === 0 ? (
-                <div className="p-4 rounded-2xl text-center text-xs text-[#547594] bg-white/75 border border-white">
+                <div className="p-4 rounded-2xl text-center text-xs text-[#b3b3b3] bg-white/[0.07] border border-white/10">
                   No ads intercepted yet. Use Test Ad Skip to preview Ad-Shield.
                 </div>
               ) : (
@@ -214,16 +214,16 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                   {visibleEvents.map((ev) => (
                     <li
                       key={ev.id}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white/85 border border-white text-xs"
+                      className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white/[0.07] border border-white/10 text-xs"
                     >
-                      <span className="text-[#0F2942] truncate">
+                      <span className="text-white truncate">
                         <span className="font-medium">{ev.label}</span>
-                        <span className="mx-1.5 text-[#7CA0BE]" aria-hidden="true">
+                        <span className="mx-1.5 text-[#b3b3b3]" aria-hidden="true">
                           ·
                         </span>
-                        <span className="text-[#4E6F8E]">{ev.action}</span>
+                        <span className="text-[#b3b3b3]">{ev.action}</span>
                       </span>
-                      <span className="font-mono-tabular text-[#547594] shrink-0">
+                      <span className="font-mono-tabular text-[#b3b3b3] shrink-0">
                         {ev.timestamp}
                       </span>
                     </li>

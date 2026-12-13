@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Check,
-  Cloud,
   Edit3,
   ListPlus,
+  Music2,
+  Pause,
   Pin,
   Play,
   Search,
@@ -14,12 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CustomPlaylist, SpotifyTrack } from '../types/nimbus';
-import {
-  CLOUD_SPRING,
-  CloudButton,
-  CloudCard,
-  CloudInput,
-} from '../components/cloud/CloudPrimitives';
+import { CloudButton, CloudInput } from '../components/cloud/CloudPrimitives';
 import { TrackListTable } from '../components/TrackListTable';
 
 interface PlaylistDetailPageProps {
@@ -63,6 +59,29 @@ function formatTotalDuration(tracks: SpotifyTrack[]): string {
   const mins = totalMin % 60;
   return `${hrs} hr ${mins} min`;
 }
+
+const ActionPill: React.FC<{
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  danger?: boolean;
+  children: React.ReactNode;
+}> = ({ label, onClick, active = false, danger = false, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+      active
+        ? 'bg-[#ffd60a] text-black hover:bg-[#ffe14d]'
+        : danger
+          ? 'text-[#b3b3b3] hover:text-[#f3727f]'
+          : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
+    }`}
+  >
+    {children}
+    <span>{label}</span>
+  </button>
+);
 
 export const PlaylistDetailPage: React.FC<PlaylistDetailPageProps> = ({
   id,
@@ -128,12 +147,17 @@ export const PlaylistDetailPage: React.FC<PlaylistDetailPageProps> = ({
     return uniqueArts;
   }, [imageUrl, tracks]);
 
+  const headerArt = imageUrl || (collageArt.length > 0 ? collageArt[0] : undefined);
+  const currentInPlaylist = Boolean(
+    currentTrackId && tracks.some((t) => t.id === currentTrackId),
+  );
+
   const handleCopyShare = () => {
     const fallbackUrl =
       shareUrl ||
       (source === 'spotify'
         ? `https://open.spotify.com/playlist/${id}`
-        : `${title} · ${tracks.length} songs on Nimbus`);
+        : `${title} · ${tracks.length} songs`);
     void navigator.clipboard?.writeText(fallbackUrl).catch(() => {});
     setCopiedShare(true);
     window.setTimeout(() => setCopiedShare(false), 1800);
@@ -149,14 +173,15 @@ export const PlaylistDetailPage: React.FC<PlaylistDetailPageProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <CloudCard shape="cloud" className="p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6">
+    <div>
+      {/* Playlist header — flat solid panel */}
+      <div className="relative -mx-4 overflow-hidden border-b border-white/[0.06] bg-[#131315] px-4 pt-6 pb-6 sm:-mx-6 sm:px-6">
+
+        <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-end">
           <motion.div
-            initial={{ opacity: 0, scale: 0.92 }}
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={CLOUD_SPRING}
-            whileHover={{ scale: 1.03, y: -2 }}
+            transition={{ duration: 0.25 }}
             className="shrink-0"
           >
             {imageUrl ? (
@@ -164,176 +189,181 @@ export const PlaylistDetailPage: React.FC<PlaylistDetailPageProps> = ({
                 src={imageUrl}
                 alt={title}
                 referrerPolicy="no-referrer"
-                className="w-40 h-40 sm:w-44 sm:h-44 object-cover rounded-3xl border border-white shadow-lg"
+                className="h-44 w-44 rounded-xl object-cover shadow-[0_8px_40px_rgba(0,0,0,0.6)] sm:h-56 sm:w-56"
               />
             ) : collageArt.length >= 4 ? (
-              <div className="w-40 h-40 sm:w-44 sm:h-44 rounded-3xl overflow-hidden grid grid-cols-2 grid-rows-2 border border-white shadow-lg bg-[#D4F0FF]">
+              <div className="grid h-44 w-44 grid-cols-2 grid-rows-2 overflow-hidden rounded-xl shadow-[0_8px_40px_rgba(0,0,0,0.6)] sm:h-56 sm:w-56">
                 {collageArt.map((art, i) => (
                   <img
                     key={`${art}_${i}`}
                     src={art}
                     alt={title}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className="h-full w-full object-cover"
                   />
                 ))}
               </div>
-            ) : collageArt.length > 0 ? (
+            ) : headerArt ? (
               <img
-                src={collageArt[0]}
+                src={headerArt}
                 alt={title}
                 referrerPolicy="no-referrer"
-                className="w-40 h-40 sm:w-44 sm:h-44 object-cover rounded-3xl border border-white shadow-lg"
+                className="h-44 w-44 rounded-xl object-cover shadow-[0_8px_40px_rgba(0,0,0,0.6)] sm:h-56 sm:w-56"
               />
             ) : (
-              <div className="w-40 h-40 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-[#D4F0FF] to-[#87CEEB]/70 text-[#17669B] flex items-center justify-center border border-white shadow-lg">
-                <Cloud className="w-16 h-16" />
+              <div className="flex h-44 w-44 items-center justify-center rounded-xl bg-white/[0.10] text-[#b3b3b3] shadow-[0_8px_40px_rgba(0,0,0,0.6)] sm:h-56 sm:w-56">
+                <Music2 className="h-20 w-20" />
               </div>
             )}
           </motion.div>
 
-          <div className="flex-1 min-w-0 text-center sm:text-left">
-            <div className="text-xs font-semibold text-[#2C92D5] mb-1">
-              {subtitle}
-            </div>
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            <div className="text-sm font-bold text-white">Playlist</div>
 
             {editingTitle && source === 'custom' && onRenamePlaylist ? (
               <form
                 onSubmit={commitRename}
-                className="flex items-center justify-center sm:justify-start gap-2 my-1"
+                className="my-2 flex items-center justify-center gap-2 sm:justify-start"
               >
                 <CloudInput
                   value={draftTitle}
                   onChange={(e) => setDraftTitle(e.target.value)}
-                  placeholder="Playlist name..."
+                  placeholder="Playlist name"
                   containerClassName="max-w-xs"
+                  autoFocus
                 />
                 <CloudButton type="submit" size="sm" variant="primary">
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="h-3.5 w-3.5" />
                   <span>Save</span>
                 </CloudButton>
                 <CloudButton
                   type="button"
                   size="sm"
                   variant="ghost"
+                  aria-label="Cancel rename"
                   onClick={() => {
                     setDraftTitle(title);
                     setEditingTitle(false);
                   }}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="h-4 w-4" />
                 </CloudButton>
               </form>
             ) : (
-              <div className="flex items-center justify-center sm:justify-start gap-2">
-                <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#0F2942] leading-tight">
+              <div className="flex items-center justify-center gap-2 sm:justify-start">
+                <h1 className="text-4xl leading-tight font-black text-white sm:text-6xl lg:text-7xl">
                   {title}
                 </h1>
                 {source === 'custom' && onRenamePlaylist && (
-                  <CloudButton
-                    shape="orb"
-                    size="sm"
-                    variant="ghost"
+                  <button
+                    type="button"
                     aria-label="Rename playlist"
                     title="Rename playlist"
                     onClick={() => {
                       setDraftTitle(title);
                       setEditingTitle(true);
                     }}
+                    className="cursor-pointer rounded-full p-2 text-[#b3b3b3] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
                   >
-                    <Edit3 className="w-4 h-4 text-[#4E6F8E]" />
-                  </CloudButton>
+                    <Edit3 className="h-5 w-5" />
+                  </button>
                 )}
               </div>
             )}
 
-            <div className="text-xs sm:text-sm text-[#4E6F8E] mt-2">
-              <span>{owner}</span>
-              <span className="mx-1.5" aria-hidden="true">
+            <p className="mx-auto mt-3 line-clamp-2 max-w-2xl text-sm text-white/70 sm:mx-0">
+              {subtitle}
+            </p>
+
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 text-sm sm:justify-start">
+              <span className="font-bold text-white hover:underline">{owner}</span>
+              <span className="text-[#b3b3b3]" aria-hidden="true">
                 ·
               </span>
-              <span className="font-mono-tabular">{tracks.length}</span> songs
-              <span className="mx-1.5" aria-hidden="true">
+              <span className="text-[#b3b3b3]">{tracks.length} songs</span>
+              <span className="text-[#b3b3b3]" aria-hidden="true">
                 ·
               </span>
-              <span>{formatTotalDuration(tracks)}</span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 mt-5">
-              <CloudButton
-                size="md"
-                variant="primary"
-                disabled={tracks.length === 0}
-                onClick={() => onPlayAll(tracks, false)}
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>Play All</span>
-              </CloudButton>
-
-              <CloudButton
-                size="md"
-                variant="soft"
-                disabled={tracks.length === 0}
-                onClick={() => onPlayAll(tracks, true)}
-              >
-                <Shuffle className="w-4 h-4 text-[#2484C4]" />
-                <span>Shuffle Play</span>
-              </CloudButton>
-
-              <CloudButton
-                size="md"
-                variant="soft"
-                disabled={tracks.length === 0}
-                onClick={() => onAddAllToQueue(tracks)}
-              >
-                <ListPlus className="w-4 h-4 text-[#2484C4]" />
-                <span>Queue All</span>
-              </CloudButton>
-
-              {onTogglePin && (
-                <CloudButton
-                  size="md"
-                  variant={isPinned ? 'primary' : 'soft'}
-                  onClick={onTogglePin}
-                >
-                  <Pin
-                    className={`w-4 h-4 ${isPinned ? 'fill-current' : 'text-[#2484C4]'}`}
-                  />
-                  <span>{isPinned ? 'Pinned' : 'Pin'}</span>
-                </CloudButton>
-              )}
-
-              <CloudButton size="md" variant="soft" onClick={handleCopyShare}>
-                {copiedShare ? (
-                  <Check className="w-4 h-4 text-[#2484C4]" />
-                ) : (
-                  <Share2 className="w-4 h-4 text-[#2484C4]" />
-                )}
-                <span>{copiedShare ? 'Copied' : 'Share'}</span>
-              </CloudButton>
-
-              {(source === 'imported' || source === 'custom') && onRemovePlaylist && (
-                <CloudButton size="md" variant="ghost" onClick={onRemovePlaylist}>
-                  <Trash2 className="w-4 h-4" />
-                  <span>Remove</span>
-                </CloudButton>
-              )}
+              <span className="text-[#b3b3b3]">{formatTotalDuration(tracks)}</span>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Action row */}
+      <div className="flex flex-wrap items-center gap-3 py-5 sm:gap-4">
+        <motion.button
+          type="button"
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          disabled={tracks.length === 0}
+          aria-label={
+            currentInPlaylist && isPlaying ? 'Pause playlist' : 'Play playlist'
+          }
+          title={currentInPlaylist && isPlaying ? 'Pause' : 'Play'}
+          onClick={() => {
+            if (currentInPlaylist) {
+              onTogglePlay();
+            } else {
+              onPlayAll(tracks, false);
+            }
+          }}
+          className="inline-flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-lg transition-colors hover:bg-[#ffe14d] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+        >
+          {currentInPlaylist && isPlaying ? (
+            <Pause className="h-6 w-6 fill-current" />
+          ) : (
+            <Play className="ml-1 h-6 w-6 fill-current" />
+          )}
+        </motion.button>
+
+        <ActionPill
+          label="Shuffle"
+          onClick={() => onPlayAll(tracks, true)}
+        >
+          <Shuffle className="h-4 w-4" />
+        </ActionPill>
+
+        <ActionPill label="Queue all" onClick={() => onAddAllToQueue(tracks)}>
+          <ListPlus className="h-4 w-4" />
+        </ActionPill>
+
+        {onTogglePin && (
+          <ActionPill
+            label={isPinned ? 'Pinned' : 'Pin'}
+            active={isPinned}
+            onClick={onTogglePin}
+          >
+            <Pin className={`h-4 w-4 ${isPinned ? 'fill-current' : ''}`} />
+          </ActionPill>
+        )}
+
+        <ActionPill label={copiedShare ? 'Copied' : 'Share'} onClick={handleCopyShare}>
+          {copiedShare ? (
+            <Check className="h-4 w-4" />
+          ) : (
+            <Share2 className="h-4 w-4" />
+          )}
+        </ActionPill>
+
+        {(source === 'imported' || source === 'custom') && onRemovePlaylist && (
+          <ActionPill label="Remove" danger onClick={onRemovePlaylist}>
+            <Trash2 className="h-4 w-4" />
+          </ActionPill>
+        )}
 
         {tracks.length > 5 && (
-          <div className="mt-6 max-w-sm">
+          <div className="ml-auto w-full max-w-56 sm:w-56">
             <CloudInput
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               onClear={() => setFilterText('')}
-              placeholder="Filter songs in this playlist..."
-              icon={<Search className="w-4 h-4" />}
+              placeholder="Filter songs"
+              icon={<Search className="h-4 w-4" />}
             />
           </div>
         )}
-      </CloudCard>
+      </div>
 
       <TrackListTable
         tracks={filteredTracks}
@@ -343,10 +373,10 @@ export const PlaylistDetailPage: React.FC<PlaylistDetailPageProps> = ({
         customPlaylists={customPlaylists}
         emptyText={
           loading
-            ? 'Loading tracks from Spotify...'
+            ? 'Loading tracks from Spotify…'
             : filterText
               ? 'No songs in this playlist match your filter.'
-              : 'This playlist has no public tracks available.'
+              : 'This playlist has no tracks available yet.'
         }
         onPlayTrack={onPlayTrack}
         onTogglePlay={onTogglePlay}

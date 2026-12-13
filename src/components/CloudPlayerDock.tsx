@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ChevronDown,
+  Focus,
   Heart,
   ListMusic,
   Maximize2,
@@ -18,7 +18,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { RepeatMode, SpotifyTrack } from '../types/nimbus';
-import { CLOUD_SPRING, CloudButton } from './cloud/CloudPrimitives';
+import { CLOUD_SPRING } from './cloud/CloudPrimitives';
+import { publicPlaybackLabel } from '../utils/sourceLabel';
 
 interface CloudPlayerDockProps {
   track: SpotifyTrack | null;
@@ -32,6 +33,8 @@ interface CloudPlayerDockProps {
   hasActiveAd: boolean;
   isQueueActive: boolean;
   playbackSourceLabel: string;
+  focusMode?: boolean;
+  onToggleFocus?: () => void;
   onTogglePlay: () => void;
   onSkipPrev: () => void;
   onSkipNext: () => void;
@@ -53,57 +56,74 @@ function formatTime(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-const BeatLinesAcrossBar: React.FC<{ active: boolean; barCount?: number }> = ({
-  active,
-  barCount = 46,
-}) => {
-  const bars = useMemo(
-    () =>
-      Array.from({ length: barCount }, (_, i) => {
-        const waveA = Math.sin(i * 0.55) * 0.5 + 0.5;
-        const waveB = Math.cos(i * 0.92) * 0.5 + 0.5;
-        const peak = 28 + Math.round((waveA * 0.6 + waveB * 0.4) * 66);
-        const mid = 14 + Math.round((waveB * 0.7 + waveA * 0.3) * 38);
-        return {
-          id: i,
-          peak: `${peak}%`,
-          mid: `${mid}%`,
-          duration: 0.72 + (i % 7) * 0.11,
-          delay: (i % 11) * 0.05,
-        };
-      }),
-    [barCount],
+/** Aurora slider: frosted track, gradient fill, glowing knob on hover. */
+const SliderBar: React.FC<{
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (v: number) => void;
+  className?: string;
+}> = ({ label, value, min, max, step = 1, onChange, className = '' }) => {
+  const pct = Math.min(
+    100,
+    Math.max(0, ((value - min) / Math.max(1, max - min)) * 100),
   );
-
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-4 inset-y-1.5 flex items-center justify-between gap-[3px] overflow-hidden opacity-75"
-    >
-      {bars.map((bar) => (
-        <motion.span
-          key={bar.id}
-          className="flex-1 max-w-[4px] rounded-full bg-gradient-to-t from-[#87CEEB]/35 via-[#2C92D5]/40 to-[#7CCCF2]/30"
-          animate={
-            active
-              ? { height: ['12%', bar.peak, bar.mid, bar.peak, '14%'] }
-              : { height: '10%' }
-          }
-          transition={
-            active
-              ? {
-                  repeat: Infinity,
-                  duration: bar.duration,
-                  delay: bar.delay,
-                  ease: 'easeInOut',
-                }
-              : { duration: 0.25 }
-          }
+    <div className={`group/bar relative flex h-4 items-center ${className}`}>
+      <div className="relative h-1 w-full rounded-full bg-white/[0.14]">
+        <div
+          className="h-full rounded-full bg-[#ffd60a]"
+          style={{ width: `${pct}%` }}
         />
-      ))}
+        <div
+          aria-hidden="true"
+          className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow-[0_0_10px_rgba(232,121,249,0.8)] transition-opacity group-hover/bar:opacity-100"
+          style={{ left: `${pct}%` }}
+        />
+      </div>
+      <input
+        type="range"
+        aria-label={label}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+      />
     </div>
   );
 };
+
+const IconBtn: React.FC<{
+  label: string;
+  title?: string;
+  active?: boolean;
+  onClick: () => void;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ label, title, active = false, onClick, className = '', children }) => (
+  <button
+    type="button"
+    aria-label={label}
+    title={title ?? label}
+    aria-pressed={active}
+    onClick={onClick}
+    className={`relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+      active ? 'text-[#ffd60a]' : 'text-[#b3b3b3] hover:text-white'
+    } ${className}`}
+  >
+    {children}
+    {active && (
+      <span
+        aria-hidden="true"
+        className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#ffd60a]"
+      />
+    )}
+  </button>
+);
 
 export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
   track,
@@ -117,6 +137,8 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
   hasActiveAd,
   isQueueActive,
   playbackSourceLabel,
+  focusMode = false,
+  onToggleFocus,
   onTogglePlay,
   onSkipPrev,
   onSkipNext,
@@ -130,387 +152,264 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
   onSelectArtist,
   onSkipAdNow,
 }) => {
-  const [hovered, setHovered] = useState(false);
-  const [touchPinned, setTouchPinned] = useState(false);
-
-  const expanded = hovered || touchPinned || hasActiveAd;
   const safeDuration = Math.max(1000, durationMs || track?.durationMs || 180000);
-  const progressPct = Math.min(100, Math.max(0, (progressMs / safeDuration) * 100));
+  const viaSpotifyConnect = playbackSourceLabel.includes('Spotify Connect');
 
   return (
     <AnimatePresence>
       {track && (
         <motion.div
-          initial={{ y: 110, opacity: 0 }}
+          initial={{ y: 120, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 110, opacity: 0 }}
+          exit={{ y: 120, opacity: 0 }}
           transition={CLOUD_SPRING}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => {
-            setHovered(false);
-            setTouchPinned(false);
-          }}
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex justify-center"
+          className="fixed inset-x-0 bottom-0 z-50 flex flex-col items-center px-3 pb-3 sm:px-4 sm:pb-4"
         >
-          <motion.div
-            layout
-            transition={CLOUD_SPRING}
-            onClick={() => {
-              if (!expanded) {
-                setTouchPinned(true);
-              } else {
-                onOpenMusicCard();
-              }
-            }}
-            className={`relative overflow-hidden cloud-surface-solid border-2 border-white cursor-pointer select-none ${
-              expanded
-                ? 'w-[min(1180px,95vw)] cloud-dock-shape px-5 py-3.5 sm:px-7 sm:py-4 shadow-[0_26px_60px_-14px_rgba(35,126,192,0.42)]'
-                : 'w-auto rounded-[28px] p-2.5 shadow-[0_18px_40px_-12px_rgba(35,126,192,0.38)]'
-            }`}
-          >
-            {/* Beat lines across the player dock */}
-            <BeatLinesAcrossBar active={isPlaying} barCount={expanded ? 46 : 7} />
-
-            {/* SHRUNK REGULAR VIEW: Cover Picture + Mini Beat Pulse */}
-            {!expanded ? (
-              <div
-                className="relative z-10 flex items-center gap-2.5"
-                title={`${track.name} — hover for controls`}
+          {/* Ad-Shield strip */}
+          <AnimatePresence>
+            {hasActiveAd && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={CLOUD_SPRING}
+                className="mb-2 flex w-full max-w-4xl items-center justify-between gap-3 rounded-full bg-[#ffd60a] px-4 py-1.5 text-white shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
               >
-                <motion.div
-                  animate={isPlaying ? { scale: [1, 1.045, 1] } : { scale: 1 }}
-                  transition={
-                    isPlaying
-                      ? { repeat: Infinity, duration: 2.6, ease: 'easeInOut' }
-                      : CLOUD_SPRING
-                  }
-                  className="relative shrink-0"
+                <div className="flex min-w-0 items-center gap-2 text-xs font-bold">
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  <span className="truncate">
+                    Ad detected — Ad-Shield muted it. Skip when ready.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onSkipAdNow}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-xs font-bold text-[#7c3aed] transition-transform hover:scale-105"
                 >
-                  {isPlaying && (
-                    <motion.span
-                      aria-hidden="true"
-                      animate={{ opacity: [0.35, 0.85, 0.35], scale: [0.95, 1.12, 0.95] }}
-                      transition={{ repeat: Infinity, duration: 2.4, ease: 'easeInOut' }}
-                      className="pointer-events-none absolute -inset-1 rounded-2xl bg-[#64BAE8]/45 blur-md"
-                    />
-                  )}
+                  <SkipForward className="h-3.5 w-3.5" />
+                  <span>Skip Ad Now</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Floating glass player */}
+          <div className="w-full max-w-5xl rounded-3xl border border-white/10 bg-[#131315]/80 shadow-[0_24px_64px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+            <div className="flex items-center gap-3 px-4 pt-3 sm:gap-4 sm:px-5">
+              {/* Track info */}
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onOpenMusicCard}
+                  aria-label="Open now playing view"
+                  title="Open now playing view"
+                  className="relative shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                >
                   {track.albumArt ? (
                     <img
                       src={track.albumArt}
                       alt={track.album}
                       referrerPolicy="no-referrer"
-                      className="relative w-13 h-13 object-cover rounded-2xl border-2 border-white shadow-sm"
+                      className="h-12 w-12 rounded-xl object-cover shadow-[0_6px_20px_rgba(0,0,0,0.4)]"
                     />
                   ) : (
-                    <div className="relative w-13 h-13 rounded-2xl bg-gradient-to-br from-[#D4F0FF] to-[#87CEEB]/70 text-[#1E6FA3] flex items-center justify-center border-2 border-white shadow-sm">
-                      <Music className="w-6 h-6" />
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#26262b] text-white">
+                      <Music className="h-6 w-6" />
                     </div>
                   )}
-                </motion.div>
-
-                {/* Live compact beat lines beside the cover */}
-                <div className="flex items-end gap-[3px] h-6 pr-1" aria-hidden="true">
-                  {[0.2, 0.7, 0.45, 0.9, 0.35].map((seed, idx) => (
-                    <motion.span
-                      key={idx}
-                      className="w-[3px] rounded-full bg-[#2C92D5]"
-                      animate={
-                        isPlaying
-                          ? {
-                              height: [
-                                `${22 + seed * 20}%`,
-                                `${68 + seed * 32}%`,
-                                `${30 + seed * 25}%`,
-                              ],
-                            }
-                          : { height: '24%' }
-                      }
-                      transition={
-                        isPlaying
-                          ? {
-                              repeat: Infinity,
-                              duration: 0.75 + idx * 0.12,
-                              ease: 'easeInOut',
-                            }
-                          : { duration: 0.2 }
-                      }
+                  {isPlaying && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -inset-1 -z-10 animate-pulse rounded-2xl bg-[#a855f7]/30 blur-md"
                     />
-                  ))}
-                </div>
-              </div>
-            ) : (
-              /* HOVER-EXPANDED VIEW: COMPLETE CONTROLS + BEAT LINES ACROSS BAR */
-              <div className="relative z-10">
-                <AnimatePresence>
-                  {hasActiveAd && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 6 }}
-                      transition={CLOUD_SPRING}
-                      onClick={(e) => e.stopPropagation()}
-                      className="mb-2.5 px-4 py-2 rounded-full bg-[#E5F6FF]/95 border border-white flex items-center justify-between gap-3 cursor-default"
-                    >
-                      <div className="flex items-center gap-2 text-xs font-medium text-[#114A76]">
-                        <ShieldCheck className="w-4 h-4 text-[#2484C4] shrink-0" />
-                        <span>
-                          Ad detected — Nimbus Ad-Shield is bridging with gentle chords
-                        </span>
-                      </div>
-                      <CloudButton variant="primary" size="sm" onClick={onSkipAdNow}>
-                        <SkipForward className="w-3.5 h-3.5" />
-                        <span>Skip Ad Now</span>
-                      </CloudButton>
-                    </motion.div>
                   )}
-                </AnimatePresence>
+                </button>
 
-                <div className="flex flex-col md:flex-row items-center gap-3 md:gap-5">
-                  {/* Left: Cover + Title/Artist + Like */}
-                  <div className="flex items-center gap-3 w-full md:w-[30%] min-w-0">
-                    <div className="shrink-0 relative">
-                      {track.albumArt ? (
-                        <img
-                          src={track.albumArt}
-                          alt={track.album}
-                          referrerPolicy="no-referrer"
-                          className="w-12 h-12 object-cover rounded-2xl border-2 border-white shadow-sm"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#D4F0FF] to-[#87CEEB]/60 text-[#1E6FA3] flex items-center justify-center border-2 border-white shadow-sm">
-                          <Music className="w-5 h-5" />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1 bg-white/75 backdrop-blur-xs rounded-2xl px-2.5 py-1 border border-white/80">
-                      <div className="font-display text-sm font-semibold text-[#0F2942] truncate">
-                        {track.name}
-                      </div>
-                      <div className="text-xs text-[#4E6F8E] truncate">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectArtist(track.artists[0] || '', track.artistIds?.[0]);
-                          }}
-                          className="hover:underline hover:text-[#17669B] cursor-pointer"
-                        >
-                          {track.artists.join(', ')}
-                        </button>
-                        <span className="mx-1.5" aria-hidden="true">
-                          ·
-                        </span>
-                        {playbackSourceLabel}
-                      </div>
-                    </div>
-
-                    <div
-                      className="flex items-center gap-1 shrink-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <CloudButton
-                        shape="orb"
-                        size="sm"
-                        variant="soft"
-                        aria-label={isLiked ? 'Remove from liked tracks' : 'Like track'}
-                        onClick={() => onToggleLike(track)}
-                      >
-                        <motion.span
-                          key={isLiked ? 'liked' : 'unliked'}
-                          initial={{ scale: 0.7 }}
-                          animate={{ scale: 1 }}
-                          transition={CLOUD_SPRING}
-                          className="inline-flex"
-                        >
-                          <Heart
-                            className={`w-4 h-4 transition-colors ${
-                              isLiked ? 'fill-[#2C92D5] text-[#2C92D5]' : 'text-[#4E6F8E]'
-                            }`}
-                          />
-                        </motion.span>
-                      </CloudButton>
-
-                      <CloudButton
-                        shape="orb"
-                        size="sm"
-                        variant="soft"
-                        className="md:hidden"
-                        aria-label="Open Music Card"
-                        onClick={onOpenMusicCard}
-                      >
-                        <Maximize2 className="w-4 h-4" />
-                      </CloudButton>
-
-                      {touchPinned && (
-                        <CloudButton
-                          shape="orb"
-                          size="sm"
-                          variant="ghost"
-                          className="md:hidden"
-                          aria-label="Shrink player"
-                          onClick={() => setTouchPinned(false)}
-                        >
-                          <ChevronDown className="w-4 h-4" />
-                        </CloudButton>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Center: Full Transport Controls + Timeline Scrubber */}
-                  <div
-                    className="flex-1 w-full flex flex-col items-center gap-1.5"
-                    onClick={(e) => e.stopPropagation()}
+                <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={onOpenMusicCard}
+                    title={track.name}
+                    className="block max-w-full cursor-pointer truncate text-left text-sm font-bold text-white hover:underline"
                   >
-                    <div className="flex items-center gap-2">
-                      <CloudButton
-                        shape="orb"
-                        size="sm"
-                        variant={shuffle ? 'primary' : 'soft'}
-                        aria-label={shuffle ? 'Disable shuffle' : 'Enable shuffle'}
-                        title="Shuffle"
-                        onClick={onToggleShuffle}
-                      >
-                        <Shuffle className="w-3.5 h-3.5" />
-                      </CloudButton>
-
-                      <CloudButton
-                        shape="orb"
-                        size="sm"
-                        variant="soft"
-                        aria-label="Previous track"
-                        onClick={onSkipPrev}
-                      >
-                        <SkipBack className="w-4 h-4" />
-                      </CloudButton>
-
-                      <CloudButton
-                        shape="orb"
-                        size="md"
-                        variant="primary"
-                        aria-label={isPlaying ? 'Pause' : 'Play'}
-                        onClick={onTogglePlay}
-                      >
-                        {isPlaying ? (
-                          <Pause className="w-4 h-4 fill-current" />
-                        ) : (
-                          <Play className="w-4 h-4 fill-current ml-0.5" />
-                        )}
-                      </CloudButton>
-
-                      <CloudButton
-                        shape="orb"
-                        size="sm"
-                        variant="soft"
-                        aria-label="Next track"
-                        onClick={onSkipNext}
-                      >
-                        <SkipForward className="w-4 h-4" />
-                      </CloudButton>
-
-                      <CloudButton
-                        shape="orb"
-                        size="sm"
-                        variant={repeatMode !== 'off' ? 'primary' : 'soft'}
-                        aria-label={`Repeat mode: ${repeatMode}`}
-                        title={`Repeat: ${repeatMode}`}
-                        onClick={onCycleRepeat}
-                      >
-                        {repeatMode === 'one' ? (
-                          <Repeat1 className="w-3.5 h-3.5" />
-                        ) : (
-                          <Repeat className="w-3.5 h-3.5" />
-                        )}
-                      </CloudButton>
-                    </div>
-
-                    <div className="w-full flex items-center gap-2.5 max-w-xl bg-white/75 backdrop-blur-xs rounded-full px-3 py-1 border border-white/85">
-                      <span className="text-[11px] font-mono-tabular text-[#547594] w-10 text-right shrink-0">
-                        {formatTime(progressMs)}
-                      </span>
-
-                      <div className="relative flex-1 h-4 flex items-center">
-                        <div className="w-full h-2 bg-[#DCF2FF] rounded-full overflow-hidden border border-white">
-                          <div
-                            className="h-full bg-gradient-to-r from-[#64BAE8] to-[#237EC0] rounded-full transition-all duration-150"
-                            style={{ width: `${progressPct}%` }}
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          aria-label="Track progress"
-                          min={0}
-                          max={safeDuration}
-                          value={Math.min(progressMs, safeDuration)}
-                          onChange={(e) => onSeek(Number(e.target.value))}
-                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        />
-                      </div>
-
-                      <span className="text-[11px] font-mono-tabular text-[#547594] w-10 shrink-0">
-                        {formatTime(safeDuration)}
-                      </span>
-                    </div>
+                    {track.name}
+                  </button>
+                  <div className="truncate text-xs text-[#b3b3b3]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSelectArtist(track.artists[0] || '', track.artistIds?.[0])
+                      }
+                      className="cursor-pointer hover:text-white hover:underline"
+                    >
+                      {track.artists.join(', ')}
+                    </button>
                   </div>
-
-                  {/* Right: Music Card Flip, Queue, Volume */}
                   <div
-                    className="hidden md:flex items-center gap-2 w-[24%] justify-end shrink-0"
-                    onClick={(e) => e.stopPropagation()}
+                    className={`mt-0.5 truncate text-[11px] font-medium ${
+                      viaSpotifyConnect ? 'text-[#ffd60a]' : 'text-[#727272]'
+                    }`}
+                    title={viaSpotifyConnect ? 'Playing on your Spotify account' : 'Nebula · High quality'}
                   >
-                    <CloudButton
-                      shape="orb"
-                      size="sm"
-                      variant="soft"
-                      aria-label="Open Music Card & Flip Lyrics"
-                      title="Open Music Card"
-                      onClick={onOpenMusicCard}
-                    >
-                      <Maximize2 className="w-4 h-4" />
-                    </CloudButton>
-
-                    <CloudButton
-                      shape="orb"
-                      size="sm"
-                      variant={isQueueActive ? 'primary' : 'soft'}
-                      aria-label="Up Next Queue & Lyrics"
-                      title="Up Next Queue"
-                      onClick={onOpenQueue}
-                    >
-                      <ListMusic className="w-4 h-4" />
-                    </CloudButton>
-
-                    <CloudButton
-                      shape="orb"
-                      size="sm"
-                      variant="soft"
-                      aria-label={volume === 0 ? 'Unmute' : 'Mute'}
-                      onClick={() => onChangeVolume(volume === 0 ? 0.75 : 0)}
-                    >
-                      {volume === 0 ? (
-                        <VolumeX className="w-4 h-4" />
-                      ) : (
-                        <Volume2 className="w-4 h-4" />
-                      )}
-                    </CloudButton>
-
-                    <div className="bg-white/80 rounded-full px-2.5 py-1.5 border border-white flex items-center">
-                      <input
-                        type="range"
-                        aria-label="Playback volume"
-                        min={0}
-                        max={1}
-                        step={0.02}
-                        value={volume}
-                        onChange={(e) => onChangeVolume(Number(e.target.value))}
-                        className="w-20 accent-[#2C92D5] cursor-pointer"
-                      />
-                    </div>
+                    {viaSpotifyConnect
+                      ? '● Playing on your Spotify account'
+                      : publicPlaybackLabel(playbackSourceLabel)}
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  aria-label={isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+                  title={isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
+                  onClick={() => onToggleLike(track)}
+                  className="ml-1 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                >
+                  <motion.span
+                    key={isLiked ? 'liked' : 'unliked'}
+                    initial={{ scale: 0.7 }}
+                    animate={{ scale: 1 }}
+                    transition={CLOUD_SPRING}
+                    className="inline-flex"
+                  >
+                    <Heart
+                      className={`h-5 w-5 transition-colors ${
+                        isLiked
+                          ? 'fill-[#ffd60a] text-[#ffd60a]'
+                          : 'text-[#b3b3b3] hover:text-white'
+                      }`}
+                    />
+                  </motion.span>
+                </button>
               </div>
-            )}
-          </motion.div>
+
+              {/* Transport */}
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                <IconBtn
+                  label={shuffle ? 'Disable shuffle' : 'Enable shuffle'}
+                  title="Shuffle"
+                  active={shuffle}
+                  onClick={onToggleShuffle}
+                  className="hidden sm:inline-flex"
+                >
+                  <Shuffle className="h-4.5 w-4.5" />
+                </IconBtn>
+
+                <IconBtn
+                  label="Previous track"
+                  title="Previous"
+                  onClick={onSkipPrev}
+                  className="hidden text-white md:inline-flex"
+                >
+                  <SkipBack className="h-5 w-5 fill-current" />
+                </IconBtn>
+
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.07 }}
+                  whileTap={{ scale: 0.94 }}
+                  transition={CLOUD_SPRING}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  onClick={onTogglePlay}
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_10px_28px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-5 w-5 fill-current" />
+                  ) : (
+                    <Play className="ml-0.5 h-5 w-5 fill-current" />
+                  )}
+                </motion.button>
+
+                <IconBtn label="Next track" title="Next" onClick={onSkipNext} className="text-white">
+                  <SkipForward className="h-5 w-5 fill-current" />
+                </IconBtn>
+
+                <IconBtn
+                  label={`Repeat mode: ${repeatMode}`}
+                  title={`Repeat: ${repeatMode}`}
+                  active={repeatMode !== 'off'}
+                  onClick={onCycleRepeat}
+                  className="hidden sm:inline-flex"
+                >
+                  {repeatMode === 'one' ? (
+                    <Repeat1 className="h-4.5 w-4.5" />
+                  ) : (
+                    <Repeat className="h-4.5 w-4.5" />
+                  )}
+                </IconBtn>
+              </div>
+
+              {/* Right actions */}
+              <div className="hidden min-w-0 flex-1 items-center justify-end gap-1.5 sm:flex">
+                {onToggleFocus && (
+                  <IconBtn
+                    label={focusMode ? 'Exit focus lyrics' : 'Focus lyrics view'}
+                    title="Focus lyrics (big kinetic themes)"
+                    active={focusMode}
+                    onClick={onToggleFocus}
+                  >
+                    <Focus className="h-4.5 w-4.5" />
+                  </IconBtn>
+                )}
+
+                <IconBtn
+                  label="Open now playing view"
+                  title="Now playing view"
+                  onClick={onOpenMusicCard}
+                >
+                  <Maximize2 className="h-4.5 w-4.5" />
+                </IconBtn>
+
+                <IconBtn
+                  label="Up Next queue & lyrics"
+                  title="Up Next queue"
+                  active={isQueueActive}
+                  onClick={onOpenQueue}
+                >
+                  <ListMusic className="h-5 w-5" />
+                </IconBtn>
+
+                <IconBtn
+                  label={volume === 0 ? 'Unmute' : 'Mute'}
+                  title={volume === 0 ? 'Unmute' : 'Mute'}
+                  onClick={() => onChangeVolume(volume === 0 ? 0.75 : 0)}
+                >
+                  {volume === 0 ? (
+                    <VolumeX className="h-5 w-5" />
+                  ) : (
+                    <Volume2 className="h-5 w-5" />
+                  )}
+                </IconBtn>
+
+                <SliderBar
+                  label="Playback volume"
+                  value={volume}
+                  min={0}
+                  max={1}
+                  step={0.02}
+                  onChange={onChangeVolume}
+                  className="hidden w-24 lg:flex"
+                />
+              </div>
+            </div>
+
+            {/* Progress row */}
+            <div className="flex items-center gap-3 px-4 pt-1.5 pb-3 sm:px-5">
+              <span className="w-10 shrink-0 text-right text-[11px] text-[#a7a7a7]">
+                {formatTime(progressMs)}
+              </span>
+              <SliderBar
+                label="Track progress"
+                value={Math.min(progressMs, safeDuration)}
+                min={0}
+                max={safeDuration}
+                onChange={onSeek}
+                className="flex-1"
+              />
+              <span className="w-10 shrink-0 text-[11px] text-[#a7a7a7]">
+                {formatTime(safeDuration)}
+              </span>
+            </div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
