@@ -1,4 +1,5 @@
 import type { LyricThemeId } from '../types/nimbus';
+import { VIBES } from './vibes';
 
 /**
  * Lyric themes modeled frame-by-frame on the reference video:
@@ -228,6 +229,10 @@ export const LYRIC_THEMES: LyricThemeDef[] = [
     containerClass: 'bg-[#101418]',
   },
 ];
+
+LYRIC_THEMES.push(
+  ...VIBES.map((v) => ({ id: v.id, name: v.name, tagline: `${v.name} lyric look`, swatch: v.bg, containerClass: '' })),
+);
 
 export function getLyricTheme(id: LyricThemeId): LyricThemeDef {
   return LYRIC_THEMES.find((t) => t.id === id) ?? LYRIC_THEMES[0];

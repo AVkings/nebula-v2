@@ -50,8 +50,9 @@ const RowAction: React.FC<{
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   alwaysVisible?: boolean;
   danger?: boolean;
+  className?: string;
   children: React.ReactNode;
-}> = ({ title, label, onClick, alwaysVisible = false, danger = false, children }) => (
+}> = ({ title, label, onClick, alwaysVisible = false, danger = false, className = '', children }) => (
   <motion.button
     type="button"
     whileHover={{ scale: 1.12 }}
@@ -63,7 +64,7 @@ const RowAction: React.FC<{
       danger
         ? 'text-[#b3b3b3] hover:text-[#f3727f]'
         : 'text-[#b3b3b3] hover:text-white'
-    } ${alwaysVisible ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
+    } ${alwaysVisible ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'} ${className}`}
   >
     {children}
   </motion.button>
@@ -234,6 +235,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
               <div className="flex items-center justify-end gap-0.5">
                 <RowAction
                   title="View lyrics"
+                    className="max-sm:hidden"
                   label="View lyrics"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -246,6 +248,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                 {onPlayNext && (
                   <RowAction
                     title="Play next"
+                    className="max-sm:hidden"
                     label="Play next"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -258,6 +261,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
 
                 <RowAction
                   title="Add to queue"
+                    className="max-sm:hidden"
                   label="Add to queue"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -269,6 +273,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
 
                 <RowAction
                   title="Add to playlist"
+                  className="max-sm:opacity-100"
                   label="Add to playlist"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -282,9 +287,9 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                       12,
                       Math.min(window.innerWidth - menuWidth - 12, rect.right - menuWidth),
                     );
-                    const prefersUpward = rect.bottom + 240 > window.innerHeight;
+                    const prefersUpward = rect.bottom + 360 > window.innerHeight;
                     const top = prefersUpward
-                      ? Math.max(12, rect.top - 210)
+                      ? Math.max(12, rect.top - (window.innerWidth < 640 ? 330 : 210))
                       : rect.bottom + 8;
                     setMenuState({ rowKey, track, top, left });
                   }}
@@ -304,7 +309,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                   className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
                     liked
                       ? 'opacity-100'
-                      : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                      : 'opacity-0 max-sm:opacity-100 group-hover:opacity-100 focus-visible:opacity-100'
                   }`}
                 >
                   <motion.span
@@ -358,8 +363,29 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                 transition={CLOUD_SPRING}
                 style={{ top: menuState.top, left: menuState.left }}
                 onClick={(e) => e.stopPropagation()}
-                className="fixed z-[120] w-56 space-y-1 rounded-2xl border border-white/15 bg-white/[0.10] p-1.5 shadow-[0_16px_32px_rgba(0,0,0,0.6)]"
+                className="fixed z-[120] w-56 space-y-1 rounded-2xl border border-white/15 bg-[#282828] p-1.5 shadow-[0_16px_32px_rgba(0,0,0,0.6)]"
               >
+                <div className="border-b border-white/10 pb-1 sm:hidden">
+                  {[
+                    { text: 'View lyrics', run: onOpenLyricsForTrack },
+                    { text: 'Play next', run: onPlayNext },
+                    { text: 'Add to queue', run: onAddToQueue },
+                  ].map(({ text, run }) =>
+                    run ? (
+                      <button
+                        key={text}
+                        type="button"
+                        onClick={() => {
+                          run(menuState.track);
+                          setMenuState(null);
+                        }}
+                        className="w-full cursor-pointer rounded px-2.5 py-2 text-left text-sm text-white hover:bg-[#3d3d3d]"
+                      >
+                        {text}
+                      </button>
+                    ) : null,
+                  )}
+                </div>
                 <div className="px-2.5 py-1 text-xs font-semibold text-[#b3b3b3]">
                   Save to playlist
                 </div>

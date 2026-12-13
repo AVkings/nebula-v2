@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MotionConfig } from 'motion/react';
+import { VIBES, VibeStage } from '../lyrics/vibes';
+import { useLyricA11y } from '../lyrics/a11y';
+import { detectSongMood, MOOD_LOOK } from '../lyrics/songMood';
 import type { LyricLine, LyricThemeId } from '../types/nimbus';
 import { LYRIC_THEMES, getLyricTheme } from '../lyrics/lyricThemes';
 import { parseSyncedLrc } from '../lyrics/lrc';
@@ -2775,7 +2779,7 @@ const DominoRenderer: React.FC<{
 
 /* ------------------------------- Origami ------------------------------ */
 
-const ORIGAMI_SHADES = ['#f5e6c8', '#e8b4b8', '#a8d8d8', '#f2d5e0', '#d9e8c8', '#f9e2ae'];
+const ORIGAMI_SHADES = ['#8a5a2b', '#a8435a', '#2f7377', '#7d3f66', '#557a33', '#b06a12'];
 
 const OrigamiRenderer: React.FC<{
   timing: StageTiming;
@@ -2944,7 +2948,7 @@ const BrushRenderer: React.FC<{
         if (t) onSeek(t.start);
       }, SEEK_NEXT_LABEL)}
     >
-      <svg aria-hidden="true" className="absolute inset-x-[4%] top-1/2 h-[44cqw] max-h-[300px] w-[92%] -translate-y-1/2" viewBox="0 0 1000 220" preserveAspectRatio="none">
+      <svg aria-hidden="true" className="absolute inset-x-[4%] top-[62%] h-[14cqh] w-[92%]" viewBox="0 0 1000 220" preserveAspectRatio="none">
         <path
           key={`brush-${gi}`}
           d="M30,132 C220,72 420,162 640,98 C780,58 900,112 970,82"
@@ -2974,7 +2978,7 @@ const BrushRenderer: React.FC<{
       </svg>
       <p
         key={`brushword-${gi}`}
-        className="relative max-w-[88%] text-center font-serif-display text-[clamp(36px,min(11cqw,15cqh),110px)] leading-none font-black break-words text-[#faf7ef] [mix-blend-mode:difference]"
+        className="relative max-w-[88%] text-center font-serif-display text-[clamp(36px,min(11cqw,15cqh),110px)] leading-none font-black break-words text-[#171717]"
       >
         {current.text}
       </p>
@@ -3455,6 +3459,7 @@ const StageEffects: React.FC<{
   lineFraction: number;
   currentWord?: string;
 }> = ({ themeId, lineFraction, currentWord }) => {
+  if (themeId.startsWith('v-')) return null;
   const dust = DUST[themeId];
   const fx = FX[themeId];
   return (
@@ -3591,6 +3596,9 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({
   className = '',
 }) => {
   const theme = getLyricTheme(themeId);
+  const vibe = VIBES.find((v) => v.id === themeId);
+  const [a11y, setA11y] = useLyricA11y();
+  const [showA11y, setShowA11y] = useState(false);
   const displayProgress = useSmoothProgress(progressMs, isPlaying);
   const flatWords = useMemo(() => flattenWords(syncedLines), [syncedLines]);
   const timing = useMemo(
@@ -3616,6 +3624,22 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({
     [syncedLines, plainLyrics],
   );
   const passageHindi = lyricLang.lang === 'hi';
+  const mood = useMemo(
+    () =>
+      detectSongMood(
+        syncedLines.length > 0
+          ? syncedLines.map((l) => l.text)
+          : (plainLyrics?.split('\n') ?? []),
+      ),
+    [syncedLines, plainLyrics],
+  );
+  const look = MOOD_LOOK[mood];
+  // Only restyle plain sans themes: serif/mono themes keep their identity,
+  // and non-Latin lyrics keep their script fonts.
+  const moodFont =
+    !vibe && !lyricLang.nonLatin && !/font-(serif|mono)/.test(FALLBACK_LINE_CLASS[themeId])
+      ? look.font
+      : undefined;
   const trackSeed = useMemo(
     () => passageSeed(syncedLines[0]?.text ?? plainLyrics?.slice(0, 80) ?? 'nebula'),
     [syncedLines, plainLyrics],
@@ -3631,6 +3655,10 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({
       >
         <span className="animate-pulse">Fetching lyrics…</span>
       </div>
+    );
+  } else if (syncedLines.length > 0 && vibe) {
+    body = (
+      <VibeStage vibe={vibe} timing={timing} lines={syncedLines} onSeek={onSeek} scale={a11y.scale} nonLatin={lyricLang.nonLatin} />
     );
   } else if (syncedLines.length > 0) {
     switch (themeId) {
@@ -3751,10 +3779,10 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({
     }
   } else if (plainLyrics) {
     body = (
-      <div className="h-full overflow-y-auto px-6 py-8">
+      <div className="h-full overflow-y-auto px-6 py-8" style={{ background: vibe?.bg }}>
         <div className="flex min-h-full flex-col items-center justify-center gap-3 text-center">
           {plainLyrics.split('\n').map((line, i) => (
-            <p key={i} className={FALLBACK_LINE_CLASS[themeId]}>
+            <p key={i} className={FALLBACK_LINE_CLASS[themeId] ?? 'text-xl font-bold'} style={{ color: vibe?.fg }}>
               {line || ' '}
             </p>
           ))}
@@ -3775,11 +3803,12 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({
 
   return (
     <div
-      className={`relative overflow-hidden ${flush ? 'rounded-none' : 'rounded-2xl'} [container-type:size] [touch-action:manipulation] ${theme.containerClass} ${className}`}
+      className={`relative overflow-hidden ${a11y.calm ? 'lyric-calm' : ''} ${flush ? 'rounded-none' : 'rounded-2xl'} [container-type:size] [touch-action:manipulation] ${theme.containerClass} ${className}`}
       role="region"
       lang={lyricLang.lang}
       dir={lyricLang.dir}
       data-lyric-lang={lyricLang.lang}
+      data-lyric-mood={mood}
       style={lyricLang.nonLatin ? { fontFamily: lyricLang.fontFamily } : undefined}
       data-lyric-clock={Math.round(displayProgress)}
       data-lyric-word={
@@ -3803,7 +3832,37 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {announce ? syncedLines[timing.activeLineIdx]?.text ?? '' : ''}
       </span>
-      {body}
+      <div
+        className={`absolute inset-0 ${moodFont ? 'lyric-mood-font' : ''}`}
+        style={{ filter: [look.filter, a11y.contrast && 'contrast(1.35)'].filter(Boolean).join(' ') || undefined, '--mood-font': moodFont } as React.CSSProperties}
+      >
+        <MotionConfig reducedMotion={a11y.calm ? 'always' : 'user'}>{body}</MotionConfig>
+      </div>
+      {look.tint && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-40 mix-blend-soft-light"
+          style={{ backgroundColor: look.tint }}
+        />
+      )}
+      <div className="absolute top-2 right-2 z-30 flex gap-1 text-xs font-bold text-white" onClick={(e) => e.stopPropagation()}>
+        {showA11y &&
+          [
+            { text: 'A−', label: 'Smaller text', off: !vibe, run: () => setA11y({ scale: Math.max(0.7, a11y.scale - 0.15) }) },
+            { text: 'A+', label: 'Larger text', off: !vibe, run: () => setA11y({ scale: Math.min(1.6, a11y.scale + 0.15) }) },
+            { text: 'Contrast', label: 'High contrast', on: a11y.contrast, run: () => setA11y({ contrast: !a11y.contrast }) },
+            { text: 'Calm', label: 'Reduce motion', on: a11y.calm, run: () => setA11y({ calm: !a11y.calm }) },
+          ].map((b) =>
+            b.off ? null : (
+              <button key={b.label} type="button" aria-label={b.label} aria-pressed={b.on} onClick={b.run} className={`h-8 min-w-8 cursor-pointer rounded-full px-2 ${b.on ? 'bg-[#ffd60a] text-black' : 'bg-black/70'}`}>
+                {b.text}
+              </button>
+            ),
+          )}
+        <button type="button" aria-label="Lyric accessibility options" aria-expanded={showA11y} onClick={() => setShowA11y(!showA11y)} className="h-8 w-8 cursor-pointer rounded-full bg-black/70">
+          Aa
+        </button>
+      </div>
       <StageEffects
         themeId={themeId}
         lineFraction={timing.lineFraction}
@@ -3915,7 +3974,7 @@ export const LyricThemePicker: React.FC<LyricThemePickerProps> = ({ value, onCha
             className="flex h-11 items-center justify-center overflow-hidden rounded-lg text-lg shadow-inner"
             style={{ background: t.swatch }}
           >
-            <span className={SWATCH_TEXT_CLASS[t.id]}>{SWATCH_TEXT[t.id]}</span>
+            <span className={SWATCH_TEXT_CLASS[t.id]} style={{ color: VIBES.find((v) => v.id === t.id)?.fg }}>{SWATCH_TEXT[t.id] ?? 'Aa'}</span>
           </span>
           <span className="mt-1.5 block truncate text-xs font-bold text-white">
             {t.name}

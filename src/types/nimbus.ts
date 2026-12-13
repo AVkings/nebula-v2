@@ -1,6 +1,7 @@
 export type ThemeId = 'cloud' | 'mist' | 'daylight';
 
 export type LyricThemeId =
+  | `v-${string}`
   | 'tunnel'
   | 'wall'
   | 'wordwall'

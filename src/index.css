@@ -596,3 +596,20 @@ input[type='range'].sp-range:hover::-moz-range-thumb {
   opacity: 1;
   background: #ffd60a;
 }
+
+.lyric-mood-font * { font-family: var(--mood-font) !important; }
+
+.vibe-rise { animation: vibe-rise .45s ease-out both; }
+.vibe-blur { animation: vibe-blur .6s ease-out both; }
+.vibe-pop { animation: vibe-pop .35s cubic-bezier(.2,1.6,.4,1) both; }
+.vibe-slide { animation: vibe-slide .4s ease-out both; }
+.vibe-slam { animation: vibe-slam .25s ease-out both; }
+.vibe-tilt { animation: vibe-tilt .4s ease-out both; }
+@keyframes vibe-rise { from { translate: 0 .5em; filter: opacity(0); } }
+@keyframes vibe-blur { from { filter: blur(10px) opacity(0); } }
+@keyframes vibe-pop { from { scale: .5; } }
+@keyframes vibe-slide { from { translate: -.6em 0; filter: opacity(0); } }
+@keyframes vibe-slam { from { scale: 1.6; filter: opacity(0); } }
+@keyframes vibe-tilt { from { rotate: -8deg; scale: .9; } }
+.lyric-calm * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { [class*="vibe-"] { animation: none !important; } }
