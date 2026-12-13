@@ -17,6 +17,9 @@ export const LYRIC_THEMES: LyricThemeDef[] = [
   { id: 'nebula', name: 'Comet Sky', swatch: '#2a1070' },
   { id: 'sunset', name: 'Sunset Mesh', swatch: 'linear-gradient(135deg,#ff8a3d,#f0407a 45%,#3b4be0)' },
   { id: 'soft', name: 'Lilac Line', swatch: '#d9dcff' },
+  { id: 'retro', name: 'Retro Pop', swatch: '#f284a2' },
+  { id: 'street', name: 'Street Cut', swatch: '#121011' },
+  { id: 'map', name: 'Night Map', swatch: '#06302f' },
 ];
 
 export function getLyricTheme(id: LyricThemeId): LyricThemeDef {

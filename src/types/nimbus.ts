@@ -10,7 +10,10 @@ export type LyricThemeId =
   | 'glow'
   | 'nebula'
   | 'sunset'
-  | 'soft';
+  | 'soft'
+  | 'retro'
+  | 'street'
+  | 'map';
 
 export type AdBlockerMode = 'auto' | 'manual';
 

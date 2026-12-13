@@ -53,12 +53,15 @@ const BG: Record<LyricThemeId, React.CSSProperties> = {
   glow: { background: 'radial-gradient(ellipse at 50% 100%, #4a1c55, #07060a 65%)', color: '#f4f2ff' },
   nebula: { background: 'radial-gradient(circle at 25% 20%, #9b4dff99, transparent 40%), radial-gradient(circle at 80% 60%, #6a2bd999, transparent 45%), #1c0b52', color: '#c9c2ff' },
   sunset: { background: 'radial-gradient(circle at 15% 15%, #ffa033, transparent 45%), radial-gradient(circle at 85% 90%, #2946e6, transparent 55%), #ee3f7d', color: '#fff' },
+  retro: { background: '#f284a2', color: '#faebcd', fontFamily: "'Abril Fatface', serif" },
+  street: { background: '#121011', color: '#ff2424', fontFamily: "'Anton', sans-serif" },
+  map: { background: 'radial-gradient(circle, #0b4a47, #041b1c 80%)', color: '#7fd1bb' },
   soft: { background: 'radial-gradient(ellipse at center, #f4f4ff 40%, #aeb4ee)', color: '#1a1c70' },
 };
 
 const PROSE = 'The evening settled slowly over the quiet street, and the lamps came on one after another. Somewhere a window was left open, and the wind turned the pages of a book that nobody was reading. ';
 
-const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: string; now: number; scale: number; latin: boolean }> = ({ id, text, prev, next, now, scale, latin }) => {
+const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: string; now: number; line: number; scale: number; latin: boolean }> = ({ line, id, text, prev, next, now, scale, latin }) => {
   const words = text.split(/\s+/).filter(Boolean);
   const i = Math.max(0, now);
   const word = words[i] ?? text;
@@ -93,6 +96,37 @@ const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: stri
   if (id === 'glow') {
     const from = Math.floor(i / 4) * 4;
     return wrap(<p style={{ fontSize: size(11) }}>{words.slice(from, i + 1).map((w, k) => <span key={k} className="vibe-rise mx-[0.1em] inline-block" style={{ color: from + k === i ? '#ff5c9d' : '#b9c4ff' }}>{w}</span>)}</p>);
+  }
+  if (id === 'retro') {
+    const [bg, fg, alt] = [['#faebcd', '#f284a2', '#e0d873'], ['#e0d873', '#f284a2', '#faebcd'], ['#f284a2', '#faebcd', '#e0d873']][line % 3];
+    return wrap(<>
+      <p key={`g${i}`} aria-hidden="true" className="vibe-slide absolute -bottom-[6cqh] whitespace-nowrap" style={{ fontSize: size(34), color: alt }}>{word}</p>
+      <span aria-hidden="true" className="retro-spin absolute top-[8cqh] left-[6cqw]" style={{ color: alt, fontSize: size(16) }}>✺</span>
+      <p className="relative self-start text-left leading-[0.9]" style={{ fontSize: size(10) }}>{words.slice(0, i).join(' ')}</p>
+      <p key={i} className="vibe-pop relative self-end leading-[0.9]" style={{ fontSize: size(19) }}>{word}</p>
+    </>, { background: bg, color: fg, fontFamily: latin ? "'Abril Fatface', serif" : undefined, fontWeight: 400 });
+  }
+  if (id === 'street') {
+    const color = ['#ff2424', '#fff200', '#fff'][i % 3];
+    return wrap(<>
+      <p key={`o${i}`} aria-hidden="true" className="vibe-blur absolute whitespace-nowrap uppercase" style={{ fontSize: size(32), color: 'transparent', WebkitTextStroke: `1px ${color}`, opacity: 0.35, rotate: '-6deg' }}>{word}</p>
+      <p className="relative uppercase" style={{ fontSize: size(6) }}>{words.slice(0, i).join(' ')}</p>
+      <p key={i} className="vibe-slam relative whitespace-nowrap uppercase" style={{ fontSize: size(word.length > 7 ? 17 : 25), color, rotate: i % 2 ? '3deg' : '-4deg', transform: 'skewX(-8deg)' }}>{word}</p>
+    </>, { background: '#121011', color: '#fff', fontFamily: latin ? "'Anton', sans-serif" : undefined, fontWeight: 400 });
+  }
+  if (id === 'map') {
+    const road = 'repeating-linear-gradient(90deg,transparent 0 70px,#b4c964 70px 73px,transparent 73px 80px)';
+    return wrap(<>
+      {line % 2 === 1 ? (
+        <span aria-hidden="true" className="map-drift absolute -inset-[40%]" style={{ background: `${road}, ${road.replace('90deg', '0deg')}, #1c2422` }} />
+      ) : (
+        ['top-[14%] left-[8%]', 'top-[20%] right-[10%]', 'bottom-[12%] left-[20%]'].map((pos) => <span key={pos} aria-hidden="true" className={`map-drift absolute ${pos} text-white/70`} style={{ fontSize: size(11) }}>☁</span>)
+      )}
+      <div key={line} className="vibe-rise relative -rotate-3 uppercase" style={{ textShadow: '0 3px 0 #06201f' }}>
+        <p className="font-extralight" style={{ fontSize: size(6) }}>{words.slice(0, i).join(' ')}</p>
+        <p key={i} className="vibe-pop" style={{ fontSize: size(15), color: i % 2 ? '#fff' : '#48b597' }}>{word}</p>
+      </div>
+    </>, { background: 'radial-gradient(circle, #0b4a47, #041b1c 80%)', color: '#7fd1bb' });
   }
   // beam, nebula, sunset: small previous word, big current word, small next word
   const side = (w: string | undefined, x: string) => <p className="h-[1.2em] opacity-75" style={{ fontSize: size(5), transform: `translateX(${x})` }}>{w}</p>;
@@ -149,7 +183,7 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({ syncedLines, plainLyri
       <span className="sr-only" aria-live="polite">{announce ? line?.text : ''}</span>
       {line && !loading ? (
         <div className="h-full cursor-pointer" onClick={() => onSeek(syncedLines[at + 1]?.timeMs ?? line.timeMs)}>
-          <Stage id={theme} text={line.text} prev={syncedLines[at - 1]?.text ?? ''} next={syncedLines[at + 1]?.text ?? ''} now={timing.activeLineIdx < 0 ? 0 : timing.lineWordIdx} scale={a11y.scale} latin={!lang.nonLatin} />
+          <Stage id={theme} text={line.text} prev={syncedLines[at - 1]?.text ?? ''} next={syncedLines[at + 1]?.text ?? ''} now={timing.activeLineIdx < 0 ? 0 : timing.lineWordIdx} line={at} scale={a11y.scale} latin={!lang.nonLatin} />
         </div>
       ) : (
         <div className="h-full overflow-y-auto px-6 py-8 text-center text-lg font-bold whitespace-pre-line" style={BG[theme]}>

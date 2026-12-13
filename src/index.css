@@ -613,3 +613,9 @@ input[type='range'].sp-range:hover::-moz-range-thumb {
 @keyframes vibe-tilt { from { rotate: -8deg; scale: .9; } }
 .lyric-calm * { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { [class*="vibe-"] { animation: none !important; } }
+
+.map-drift { animation: map-drift 9s ease-in-out infinite alternate; }
+.retro-spin { animation: retro-spin 8s linear infinite; }
+@keyframes map-drift { from { transform: rotate(-12deg) translateX(-4%); } to { transform: rotate(-6deg) translateX(4%) scale(1.08); } }
+@keyframes retro-spin { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .map-drift, .retro-spin { animation: none; } }
