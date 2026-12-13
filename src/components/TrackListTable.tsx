@@ -14,11 +14,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { CustomPlaylist, SpotifyTrack } from '../types/nimbus';
-import {
-  CLOUD_SPRING,
-  CloudCard,
-  EqualizerWave,
-} from './cloud/CloudPrimitives';
+import { CLOUD_SPRING, EqualizerWave } from './cloud/CloudPrimitives';
+import { cleanAlbum, cleanSourceTag } from '../utils/sourceLabel';
 
 interface TrackListTableProps {
   tracks: SpotifyTrack[];
@@ -46,6 +43,31 @@ export function formatDuration(ms: number): string {
   const s = totalSec % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
+const RowAction: React.FC<{
+  title: string;
+  label: string;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  alwaysVisible?: boolean;
+  danger?: boolean;
+  children: React.ReactNode;
+}> = ({ title, label, onClick, alwaysVisible = false, danger = false, children }) => (
+  <motion.button
+    type="button"
+    whileHover={{ scale: 1.12 }}
+    whileTap={{ scale: 0.9 }}
+    title={title}
+    aria-label={label}
+    onClick={onClick}
+    className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+      danger
+        ? 'text-[#b3b3b3] hover:text-[#f3727f]'
+        : 'text-[#b3b3b3] hover:text-white'
+    } ${alwaysVisible ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
+  >
+    {children}
+  </motion.button>
+);
 
 export const TrackListTable: React.FC<TrackListTableProps> = ({
   tracks,
@@ -94,24 +116,28 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
 
   if (tracks.length === 0) {
     return (
-      <CloudCard className="p-10 text-center text-sm text-[#4E6F8E]">
-        {emptyText}
-      </CloudCard>
+      <div className="px-4 py-16 text-center text-sm text-[#b3b3b3]">{emptyText}</div>
     );
   }
 
+  const gridCols =
+    'grid-cols-[16px_minmax(0,1fr)_auto] sm:grid-cols-[16px_minmax(0,4fr)_minmax(0,2fr)_minmax(120px,1fr)]';
+
   return (
-    <CloudCard className="p-3 sm:p-6">
-      <div className="grid grid-cols-[32px_1fr_auto] sm:grid-cols-[36px_1.6fr_0.9fr_160px] gap-3 px-3 pb-3 mb-2 border-b border-white/80 text-xs font-semibold text-[#527494]">
+    <div>
+      {/* Header */}
+      <div
+        className={`grid ${gridCols} items-center gap-4 border-b border-white/10 px-4 pb-2 text-sm text-[#a7a7a7]`}
+      >
         <span className="text-center">#</span>
-        <span>Title &amp; Creator</span>
-        <span className="hidden sm:block">Source / Album</span>
-        <span className="flex items-center justify-end gap-1">
-          <Clock className="w-3.5 h-3.5" />
+        <span>Title</span>
+        <span className="hidden sm:block">Album</span>
+        <span className="flex items-center justify-end pr-1">
+          <Clock className="h-4 w-4" aria-label="Duration" />
         </span>
       </div>
 
-      <div className="space-y-1">
+      <div className="mt-2">
         {tracks.map((track, idx) => {
           const isCurrent = currentTrackId === track.id;
           const liked = likedIds.has(track.id);
@@ -121,14 +147,9 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
           return (
             <motion.div
               key={rowKey}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                ...CLOUD_SPRING,
-                delay: Math.min(idx * 0.02, 0.24),
-              }}
-              whileHover={{ x: 3 }}
-              whileTap={{ scale: 0.992 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.15, delay: Math.min(idx * 0.015, 0.2) }}
               onClick={() => {
                 if (isCurrent && onTogglePlay) {
                   onTogglePlay();
@@ -136,48 +157,46 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                   onPlayTrack(track, tracks);
                 }
               }}
-              className={`relative group grid grid-cols-[32px_1fr_auto] sm:grid-cols-[36px_1.6fr_0.9fr_160px] items-center gap-3 px-3 py-2.5 rounded-2xl cursor-pointer transition-colors ${
-                isCurrent
-                  ? 'bg-[#E2F4FF] border border-white shadow-sm'
-                  : 'hover:bg-white/80 border border-transparent hover:border-white/90'
+              className={`group grid ${gridCols} h-14 cursor-pointer items-center gap-4 rounded px-4 transition-colors ${
+                isCurrent ? 'bg-white/[0.07]' : 'hover:bg-white/[0.07]'
               }`}
             >
-              <div className="flex items-center justify-center text-xs font-mono-tabular text-[#527494]">
+              <div className="flex items-center justify-center text-base text-[#a7a7a7]">
                 {isCurrent && isPlaying ? (
                   <>
                     <EqualizerWave active className="group-hover:hidden" />
-                    <Pause className="w-3.5 h-3.5 text-[#2C92D5] fill-current hidden group-hover:block" />
+                    <Pause className="hidden h-4 w-4 fill-white text-white group-hover:block" />
                   </>
                 ) : (
                   <>
                     <span className="group-hover:hidden">{idx + 1}</span>
-                    <Play className="w-3.5 h-3.5 text-[#2C92D5] fill-current hidden group-hover:block" />
+                    <Play className="hidden h-4 w-4 fill-white text-white group-hover:block" />
                   </>
                 )}
               </div>
 
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex min-w-0 items-center gap-3">
                 {track.albumArt ? (
                   <img
                     src={track.albumArt}
                     alt={track.album}
                     referrerPolicy="no-referrer"
-                    className="w-10 h-10 object-cover rounded-xl border border-white shrink-0 shadow-xs"
+                    className="h-10 w-10 shrink-0 rounded object-cover shadow"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-xl bg-[#E1F4FF] text-[#2484C4] flex items-center justify-center border border-white shrink-0">
-                    <Music className="w-4 h-4" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-white/[0.10] text-[#b3b3b3]">
+                    <Music className="h-4 w-4" />
                   </div>
                 )}
                 <div className="min-w-0">
                   <div
-                    className={`text-sm font-semibold truncate ${
-                      isCurrent ? 'text-[#17669B]' : 'text-[#0F2942]'
+                    className={`truncate text-base font-medium ${
+                      isCurrent ? 'text-[#ffd60a]' : 'text-white'
                     }`}
                   >
                     {track.name}
                   </div>
-                  <div className="text-xs text-[#4E6F8E] truncate">
+                  <div className="truncate text-sm text-[#b3b3b3]">
                     {onSelectArtist ? (
                       <button
                         type="button"
@@ -185,20 +204,20 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                           e.stopPropagation();
                           onSelectArtist(track.artists[0] || '', track.artistIds?.[0]);
                         }}
-                        className="hover:underline hover:text-[#17669B] cursor-pointer"
+                        className="cursor-pointer hover:text-white hover:underline"
                       >
                         {track.artists.join(', ')}
                       </button>
                     ) : (
                       track.artists.join(', ')
                     )}
-                    {track.sourceTag && (
+                    {cleanSourceTag(track.sourceTag) && (
                       <>
                         <span className="mx-1.5" aria-hidden="true">
                           ·
                         </span>
-                        <span className="text-[#2C92D5] font-medium">
-                          {track.sourceTag}
+                        <span className="text-[#ffd60a]">
+                          {cleanSourceTag(track.sourceTag)}
                         </span>
                       </>
                     )}
@@ -206,64 +225,51 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                 </div>
               </div>
 
-              <div className="hidden sm:block text-xs text-[#527494] truncate">
-                {track.album}
+              <div className="hidden truncate text-sm text-[#b3b3b3] sm:block">
+                <span className="hover:text-white hover:underline">
+                  {cleanAlbum(track.album) ?? 'Single'}
+                </span>
               </div>
 
-              <div className="flex items-center justify-end gap-1">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.12 }}
-                  whileTap={{ scale: 0.9 }}
+              <div className="flex items-center justify-end gap-0.5">
+                <RowAction
                   title="View lyrics"
-                  aria-label="View lyrics"
+                  label="View lyrics"
                   onClick={(e) => {
                     e.stopPropagation();
                     onOpenLyricsForTrack(track);
                   }}
-                  className="flex p-1.5 rounded-full hover:bg-[#D9F1FF] text-[#527494] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
                 >
-                  <Mic2 className="w-3.5 h-3.5" />
-                </motion.button>
+                  <Mic2 className="h-4 w-4" />
+                </RowAction>
 
                 {onPlayNext && (
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.12 }}
-                    whileTap={{ scale: 0.9 }}
+                  <RowAction
                     title="Play next"
-                    aria-label="Play next"
+                    label="Play next"
                     onClick={(e) => {
                       e.stopPropagation();
                       onPlayNext(track);
                     }}
-                    className="hidden sm:flex p-1.5 rounded-full hover:bg-[#D9F1FF] text-[#527494] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                   >
-                    <ListEnd className="w-3.5 h-3.5" />
-                  </motion.button>
+                    <ListEnd className="h-4 w-4" />
+                  </RowAction>
                 )}
 
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.12 }}
-                  whileTap={{ scale: 0.9 }}
+                <RowAction
                   title="Add to queue"
-                  aria-label="Add to queue"
+                  label="Add to queue"
                   onClick={(e) => {
                     e.stopPropagation();
                     onAddToQueue(track);
                   }}
-                  className="flex p-1.5 rounded-full hover:bg-[#D9F1FF] text-[#527494] sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
                 >
-                  <ListPlus className="w-3.5 h-3.5" />
-                </motion.button>
+                  <ListPlus className="h-4 w-4" />
+                </RowAction>
 
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.12 }}
-                  whileTap={{ scale: 0.9 }}
+                <RowAction
                   title="Add to playlist"
-                  aria-label="Add to playlist"
+                  label="Add to playlist"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (menuOpen) {
@@ -282,56 +288,57 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                       : rect.bottom + 8;
                     setMenuState({ rowKey, track, top, left });
                   }}
-                  className="hidden sm:flex p-1.5 rounded-full hover:bg-[#D9F1FF] text-[#527494] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                </motion.button>
+                  <Plus className="h-4 w-4" />
+                </RowAction>
 
                 <motion.button
                   type="button"
-                  whileHover={{ scale: 1.18 }}
-                  whileTap={{ scale: 0.8 }}
+                  whileTap={{ scale: 0.85 }}
                   aria-label="Toggle favorite"
+                  title={liked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
                   onClick={(e) => {
                     e.stopPropagation();
                     onToggleLike(track);
                   }}
-                  className="p-1.5 rounded-full hover:bg-[#D9F1FF] cursor-pointer transition-colors"
+                  className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                    liked
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                  }`}
                 >
-                  <motion.div
+                  <motion.span
                     key={liked ? 'liked' : 'unliked'}
                     initial={liked ? { scale: 0.65 } : false}
                     animate={{ scale: 1 }}
                     transition={CLOUD_SPRING}
+                    className="inline-flex"
                   >
                     <Heart
-                      className={`w-3.5 h-3.5 ${
+                      className={`h-4 w-4 ${
                         liked
-                          ? 'fill-[#2C92D5] text-[#2C92D5]'
-                          : 'text-[#6686A4] opacity-75 group-hover:opacity-100'
+                          ? 'fill-[#ffd60a] text-[#ffd60a]'
+                          : 'text-[#b3b3b3] hover:text-white'
                       }`}
                     />
-                  </motion.div>
+                  </motion.span>
                 </motion.button>
 
                 {onRemoveTrack && (
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.12 }}
-                    whileTap={{ scale: 0.9 }}
+                  <RowAction
                     title={removeTrackLabel}
-                    aria-label={removeTrackLabel}
+                    label={removeTrackLabel}
+                    danger
                     onClick={(e) => {
                       e.stopPropagation();
                       onRemoveTrack(track, idx);
                     }}
-                    className="hidden sm:flex p-1.5 rounded-full hover:bg-[#FFE8EC] text-[#7A95B0] hover:text-[#B53D56] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </motion.button>
+                    <Trash2 className="h-4 w-4" />
+                  </RowAction>
                 )}
 
-                <span className="text-xs font-mono-tabular text-[#527494] w-10 text-right">
+                <span className="w-10 pl-2 text-right text-base text-[#b3b3b3]">
                   {formatDuration(track.durationMs)}
                 </span>
               </div>
@@ -345,15 +352,15 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
           <AnimatePresence>
             {menuState && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.92, y: -4 }}
+                initial={{ opacity: 0, scale: 0.96, y: -4 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.92, y: -4 }}
+                exit={{ opacity: 0, scale: 0.96, y: -4 }}
                 transition={CLOUD_SPRING}
                 style={{ top: menuState.top, left: menuState.left }}
                 onClick={(e) => e.stopPropagation()}
-                className="fixed z-[120] w-56 cloud-surface-solid rounded-2xl p-2.5 shadow-xl border border-white space-y-1.5"
+                className="fixed z-[120] w-56 space-y-1 rounded-2xl border border-white/15 bg-white/[0.10] p-1.5 shadow-[0_16px_32px_rgba(0,0,0,0.6)]"
               >
-                <div className="text-[11px] font-semibold text-[#527494] px-2 py-0.5">
+                <div className="px-2.5 py-1 text-xs font-semibold text-[#b3b3b3]">
                   Save to playlist
                 </div>
                 {customPlaylists.map((cpl) => (
@@ -364,7 +371,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                       onAddToPlaylist(cpl.id, menuState.track);
                       setMenuState(null);
                     }}
-                    className="w-full text-left text-xs px-2.5 py-1.5 rounded-xl hover:bg-[#E4F5FF] text-[#0F2942] truncate cursor-pointer"
+                    className="w-full cursor-pointer truncate rounded px-2.5 py-2 text-left text-sm text-white/90 transition-colors hover:bg-[#3d3d3d] hover:text-white"
                   >
                     {cpl.name}
                   </button>
@@ -378,17 +385,17 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                       setNewPlName('');
                       setMenuState(null);
                     }}
-                    className="pt-1 border-t border-[#E4F2FC] flex items-center gap-1.5"
+                    className="flex items-center gap-1.5 border-t border-white/10 px-1 pt-2 pb-1"
                   >
                     <input
                       value={newPlName}
                       onChange={(e) => setNewPlName(e.target.value)}
-                      placeholder="New playlist..."
-                      className="flex-1 min-w-0 text-xs px-2.5 py-1.5 rounded-xl bg-[#F2FAFF] text-[#0F2942] focus:outline-none"
+                      placeholder="New playlist"
+                      className="min-w-0 flex-1 rounded-full bg-[#3d3d3d] px-3 py-1.5 text-xs text-white placeholder:text-[#a7a7a7] focus:outline-none focus:ring-1 focus:ring-white"
                     />
                     <button
                       type="submit"
-                      className="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-[#2C92D5] text-white cursor-pointer"
+                      className="shrink-0 cursor-pointer rounded-full bg-[#ffd60a] px-3 py-1.5 text-xs font-bold text-black transition-transform hover:scale-105"
                     >
                       Add
                     </button>
@@ -399,6 +406,6 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
           </AnimatePresence>,
           document.body,
         )}
-    </CloudCard>
+    </div>
   );
 };

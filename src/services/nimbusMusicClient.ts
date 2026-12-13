@@ -8,6 +8,11 @@ import type {
   SpotifyUserFeed,
 } from '../types/nimbus';
 import { SKY_STARTER_PLAYLISTS, parseSpotifyLink } from '../data/skyCatalog';
+import {
+  lyricsCacheKey,
+  readLyricsCache,
+  writeLyricsCache,
+} from './lyricsCache';
 
 const SPOTIFY_AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 const SPOTIFY_TOKEN_URL = 'https://accounts.spotify.com/api/token';
@@ -22,6 +27,10 @@ const SPOTIFY_SCOPES = [
   'playlist-read-collaborative',
   'playlist-modify-public',
   'playlist-modify-private',
+  // Playback: full-song streaming via the Web Playback SDK / Connect.
+  'streaming',
+  'user-modify-playback-state',
+  'user-read-playback-state',
 ].join(' ');
 
 const PKCE_STATE_KEY = 'nimbus_pkce_state';
@@ -271,6 +280,30 @@ async function getValidPkceToken(): Promise<string | null> {
     // Keep existing token
   }
   return session.accessToken;
+}
+
+/**
+ * Returns a currently-valid Spotify access token for Web API / Web Playback
+ * SDK use, from whichever session is active:
+ *  1. Browser PKCE session (auto-refreshed via refresh_token → the user
+ *     stays connected across visits without signing in again).
+ *  2. Express server session cookie (token minted/refreshed server-side).
+ * Returns null when the user has not connected Spotify.
+ */
+export async function getSpotifyAccessToken(): Promise<string | null> {
+  const pkceToken = await getValidPkceToken();
+  if (pkceToken) return pkceToken;
+  try {
+    const resp = await fetch('/api/auth/token', { credentials: 'include' });
+    if (!resp.ok) return null;
+    const data = (await resp.json().catch(() => null)) as {
+      ok?: boolean;
+      accessToken?: string;
+    } | null;
+    return data?.ok && data.accessToken ? data.accessToken : null;
+  } catch {
+    return null;
+  }
 }
 
 async function spotifyWebApiGet<T>(
@@ -1500,12 +1533,17 @@ const clientStreamResolveCache = new Map<
 >();
 const inFlightStreamResolves = new Map<string, Promise<ResolvedStreamInfo>>();
 
+function streamCacheKey(title: string, artist: string, durationMs?: number): string {
+  const durSec = durationMs && durationMs > 20000 ? Math.round(durationMs / 1000) : 0;
+  return `${title.trim().toLowerCase()}::${artist.trim().toLowerCase()}::${durSec}`;
+}
+
 export function getCachedTrackStream(
   title: string,
   artist: string,
+  durationMs?: number,
 ): ResolvedStreamInfo | null {
-  const key = `${title.trim().toLowerCase()}::${artist.trim().toLowerCase()}`;
-  const hit = clientStreamResolveCache.get(key);
+  const hit = clientStreamResolveCache.get(streamCacheKey(title, artist, durationMs));
   if (hit && hit.expiresAt > Date.now()) {
     return hit.data;
   }
@@ -1515,8 +1553,9 @@ export function getCachedTrackStream(
 export async function resolveFullTrackStream(
   title: string,
   artist: string,
+  durationMs?: number,
 ): Promise<ResolvedStreamInfo> {
-  const key = `${title.trim().toLowerCase()}::${artist.trim().toLowerCase()}`;
+  const key = streamCacheKey(title, artist, durationMs);
   const cached = clientStreamResolveCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.data;
@@ -1527,6 +1566,9 @@ export async function resolveFullTrackStream(
 
   const task = (async (): Promise<ResolvedStreamInfo> => {
     const params = new URLSearchParams({ title, artist });
+    if (durationMs && durationMs > 20000) {
+      params.set('durationSec', String(Math.round(durationMs / 1000)));
+    }
     const backend = await fetchBackendJson<{
       videoIds?: string[];
       streamUrl?: string | null;
@@ -1543,31 +1585,59 @@ export async function resolveFullTrackStream(
         previewUrl: backend.data.previewUrl ?? null,
       };
     } else {
-      // Static GitHub Pages: resolve full-length streams via Piped (YouTube) & verified JioSaavn 320kbps MP4
+      // Static GitHub Pages: resolve full-length streams via Piped (YouTube),
+      // verified JioSaavn 320kbps MP4 and verified Audius streams.
+      // EVERY candidate is validated by title/artist AND duration (±6s) —
+      // unvalidated first-hits were playing remixes/covers/other songs.
       const cleanQuery = `${title} ${artist}`.trim();
-      const [pipedSongs, pipedVideos, jioMatches, itunesMatches] = await Promise.all([
-        searchPipedTracks(`${cleanQuery} audio`, 'music_songs', 4, 'YouTube'),
-        searchPipedTracks(`${cleanQuery} audio`, 'videos', 3, 'YouTube'),
-        searchJioSaavnTracks(cleanQuery, 3),
-        searchItunesTracks(cleanQuery, 2),
-      ]);
+      const targetSec = durationMs && durationMs > 20000 ? durationMs / 1000 : 0;
+      const durDiffSec = (ms?: number) =>
+        targetSec && ms && ms !== 180000 ? Math.abs(ms / 1000 - targetSec) : 9999;
+      const durOK = (ms?: number) =>
+        !targetSec || !ms || ms === 180000 || Math.abs(ms / 1000 - targetSec) <= 6;
 
+      const [pipedSongs, pipedVideos, jioMatches, itunesMatches, audiusMatches] =
+        await Promise.all([
+          searchPipedTracks(`${cleanQuery} audio`, 'music_songs', 6, 'YouTube'),
+          searchPipedTracks(`${cleanQuery} audio`, 'videos', 4, 'YouTube'),
+          searchJioSaavnTracks(cleanQuery, 5),
+          searchItunesTracks(cleanQuery, 3),
+          searchAudiusTracks(cleanQuery, 8).catch(() => []),
+        ]);
+
+      const scoredVideos = [...pipedSongs, ...pipedVideos]
+        .filter(
+          (item) =>
+            item.youtubeVideoId &&
+            isReasonableTrackMatch(item.name, item.artists.join(' '), title, artist) &&
+            durOK(item.durationMs),
+        )
+        .sort((a, b) => durDiffSec(a.durationMs) - durDiffSec(b.durationMs));
       const videoIds: string[] = [];
-      for (const item of [...pipedSongs, ...pipedVideos]) {
+      for (const item of scoredVideos) {
         if (item.youtubeVideoId && !videoIds.includes(item.youtubeVideoId)) {
           videoIds.push(item.youtubeVideoId);
-          if (videoIds.length >= 4) break;
+          if (videoIds.length >= 2) break;
         }
       }
 
-      const verifiedJio = jioMatches.find((m) =>
+      const verifiedJio = jioMatches
+        .filter((m) => isReasonableTrackMatch(m.name, m.artists.join(' '), title, artist))
+        .sort((a, b) => durDiffSec(a.durationMs) - durDiffSec(b.durationMs))
+        .find((m) => durOK(m.durationMs));
+      const verifiedAudius = audiusMatches.find(
+        (m) =>
+          isReasonableTrackMatch(m.name, m.artists.join(' '), title, artist) &&
+          durOK(m.durationMs),
+      );
+      const itunesHit = itunesMatches.find((m) =>
         isReasonableTrackMatch(m.name, m.artists.join(' '), title, artist),
       );
 
       resolved = {
         videoIds,
-        streamUrl: verifiedJio?.streamUrl ?? null,
-        previewUrl: itunesMatches[0]?.previewUrl ?? null,
+        streamUrl: verifiedJio?.streamUrl ?? verifiedAudius?.streamUrl ?? null,
+        previewUrl: itunesHit?.previewUrl ?? null,
       };
     }
 
@@ -1601,7 +1671,9 @@ export async function prefetchTrackStream(
   if (!track || track.isLocalFallback || track.streamUrl || track.youtubeVideoId) {
     return null;
   }
-  return resolveFullTrackStream(track.name, track.artists[0] || '').catch(() => null);
+  return resolveFullTrackStream(track.name, track.artists[0] || '', track.durationMs).catch(
+    () => null,
+  );
 }
 
 interface MicrolinkEmbedEntity {
@@ -1963,6 +2035,33 @@ export async function fetchTrackLyrics(
   artist: string,
   durationSec: number,
 ): Promise<LyricsResult | null> {
+  const cacheKey = lyricsCacheKey(title, artist, durationSec);
+  const cached = readLyricsCache(cacheKey);
+  if (cached) return cached;
+
+  const cleanTitle = title
+    .replace(/\s*\(.*?\)\s*/g, ' ')
+    .replace(/\s*\[.*?\]\s*/g, ' ')
+    .replace(
+      /\s*[-~|]\s*(slowed|reverb|cover|remix|edit|nightcore|audio|lyric|official).*$/i,
+      '',
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const fromRecord = (data: LyricsResult, fallbackTitle: string): LyricsResult => ({
+    trackName: data.trackName || fallbackTitle,
+    artistName: data.artistName || artist,
+    albumName: data.albumName ?? null,
+    syncedLyrics: data.syncedLyrics ?? null,
+    plainLyrics: data.plainLyrics ?? null,
+    lyricsfile: data.lyricsfile ?? null,
+    hasWordSync: Boolean(data.hasWordSync),
+  });
+
+  let result: LyricsResult | null = null;
+
+  // Local full-stack server first (adds caching + identification headers).
   const params = new URLSearchParams({
     title,
     artist,
@@ -1972,66 +2071,71 @@ export async function fetchTrackLyrics(
     `/api/music/lyrics?${params.toString()}`,
   );
   if (backend.available && backend.ok && backend.data) {
-    return backend.data;
+    result = fromRecord(backend.data, title);
   }
 
-  // Direct CORS-enabled LRCLIB fallback for GitHub Pages
-  try {
-    const cleanTitle = title
-      .replace(/\s*\(.*?\)\s*/g, ' ')
-      .replace(/\s*\[.*?\]\s*/g, ' ')
-      .replace(
-        /\s*[-~|]\s*(slowed|reverb|cover|remix|edit|nightcore|audio|lyric|official).*$/i,
-        '',
-      )
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    const getParams = new URLSearchParams({
-      track_name: cleanTitle || title,
-      artist_name: artist,
-    });
-    if (durationSec > 0) {
-      getParams.set('duration', String(Math.round(durationSec)));
-    }
-    const directResp = await fetch(
-      `https://lrclib.net/api/get?${getParams.toString()}`,
-    );
-    if (directResp.ok) {
-      const data = (await directResp.json()) as LyricsResult;
-      if (data.syncedLyrics || data.plainLyrics) {
-        return {
-          trackName: data.trackName || title,
-          artistName: data.artistName || artist,
-          syncedLyrics: data.syncedLyrics ?? null,
-          plainLyrics: data.plainLyrics ?? null,
-        };
+  // Direct CORS-enabled LRCLIB fallback (static hosting / offline server).
+  if (!result || (!result.syncedLyrics && !result.lyricsfile && !result.plainLyrics)) {
+    try {
+      const headers = {
+        'Lrclib-Client': 'Nebula v1.0 (https://github.com/nebula-music)',
+      };
+      const getParams = new URLSearchParams({
+        track_name: cleanTitle || title,
+        artist_name: artist,
+      });
+      if (durationSec > 0) {
+        getParams.set('duration', String(Math.round(durationSec)));
       }
-    }
-
-    const searchResp = await fetch(
-      `https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanTitle || title} ${artist}`.trim())}`,
-    );
-    if (searchResp.ok) {
-      const list = (await searchResp.json()) as LyricsResult[];
-      const first = list.find((item) => item.syncedLyrics || item.plainLyrics);
-      if (first) {
-        return {
-          trackName: first.trackName || title,
-          artistName: first.artistName || artist,
-          syncedLyrics: first.syncedLyrics ?? null,
-          plainLyrics: first.plainLyrics ?? null,
-        };
+      const directResp = await fetch(`https://lrclib.net/api/get?${getParams.toString()}`, {
+        headers,
+      });
+      if (directResp.ok) {
+        const data = (await directResp.json()) as LyricsResult;
+        if (data.syncedLyrics || data.plainLyrics || data.lyricsfile) {
+          result = fromRecord(data, title);
+        }
       }
+
+      if (!result) {
+        const searchResp = await fetch(
+          `https://lrclib.net/api/search?q=${encodeURIComponent(
+            `${cleanTitle || title} ${artist}`.trim(),
+          )}`,
+          { headers },
+        );
+        if (searchResp.ok) {
+          const list = (await searchResp.json()) as LyricsResult[];
+          // Prefer the closest duration so radio edits / live versions don't
+          // borrow each other's timestamps.
+          const matching = list.filter(
+            (item) => item.syncedLyrics || item.plainLyrics || item.lyricsfile,
+          );
+          const target = Math.round(durationSec);
+          matching.sort((a, b) => {
+            const aDiff = Math.abs((a.duration ?? target) - target);
+            const bDiff = Math.abs((b.duration ?? target) - target);
+            return aDiff - bDiff;
+          });
+          const first = matching[0];
+          if (first) result = fromRecord(first, title);
+        }
+      }
+    } catch {
+      // Ignore lyrics errors — playback continues without lyrics.
     }
-  } catch {
-    // Ignore lyrics errors
   }
 
-  return {
-    trackName: title,
-    artistName: artist,
-    syncedLyrics: null,
-    plainLyrics: null,
-  };
+  if (result) writeLyricsCache(cacheKey, result);
+
+  return (
+    result ?? {
+      trackName: title,
+      artistName: artist,
+      syncedLyrics: null,
+      plainLyrics: null,
+      lyricsfile: null,
+      hasWordSync: false,
+    }
+  );
 }

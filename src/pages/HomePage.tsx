@@ -1,14 +1,16 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import {
-  Cloud,
+  Activity,
+  Clock3,
   CloudRain,
   Disc3,
   Flame,
+  Music2,
   Play,
   Radio,
   RefreshCw,
-  Sparkles,
+  Trophy,
   UserCheck,
 } from 'lucide-react';
 import type {
@@ -20,16 +22,9 @@ import type {
   SpotifyPlaylist,
   SpotifyTrack,
 } from '../types/nimbus';
-import {
-  CLOUD_SPRING,
-  CloudButton,
-  CloudCard,
-} from '../components/cloud/CloudPrimitives';
 import { TrackListTable } from '../components/TrackListTable';
-import {
-  TIME_AROMA_PROFILES,
-  type TimeAromaId,
-} from '../utils/timeAroma';
+import { type TimeAromaId } from '../utils/timeAroma';
+import { cleanOwner } from '../utils/sourceLabel';
 
 interface HomePageProps {
   displayName: string;
@@ -89,6 +84,48 @@ function getTimeGreeting(): string {
   return 'Good evening';
 }
 
+const CATEGORY_COLORS = [
+  '#27856a',
+  '#1e3264',
+  '#e13300',
+  '#7358ff',
+  '#e8115b',
+  '#148a08',
+  '#0d73ec',
+  '#ba5d07',
+];
+
+const SectionHeader: React.FC<{
+  title: string;
+  hint?: string;
+  children?: React.ReactNode;
+}> = ({ title, hint, children }) => (
+  <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h2 className="text-2xl font-bold text-white">{title}</h2>
+      {hint && <p className="mt-1 text-sm text-[#b3b3b3]">{hint}</p>}
+    </div>
+    {children}
+  </div>
+);
+
+const GreenPlayButton: React.FC<{
+  label: string;
+  className?: string;
+  onClick: () => void;
+}> = ({ label, className = '', onClick }) => (
+  <motion.button
+    type="button"
+    whileHover={{ scale: 1.06 }}
+    whileTap={{ scale: 0.94 }}
+    aria-label={label}
+    onClick={onClick}
+    className={`sp-card-play inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#ffe14d] focus-visible:outline-2 focus-visible:outline-white ${className}`}
+  >
+    <Play className="ml-0.5 h-5 w-5 fill-current" />
+  </motion.button>
+);
+
 export const HomePage: React.FC<HomePageProps> = ({
   displayName,
   spotifyConnected,
@@ -119,7 +156,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   onCreatePlaylistWithTrack,
   onOpenLibrary,
   ambient,
-  activeAroma = 'afternoon',
   onToggleAmbientLayer,
   recommendedTracks = [],
   loadingRecommendations = false,
@@ -128,7 +164,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   onToggleSmartRadio,
   onRefreshRecommendations,
 }) => {
-  const aromaProfile = TIME_AROMA_PROFILES[activeAroma];
   const jumpBackTracks =
     recentHistory.length > 0
       ? recentHistory
@@ -146,347 +181,351 @@ export const HomePage: React.FC<HomePageProps> = ({
         ambient.hearthLevel > 0.02),
   );
 
+  // Orbit stats — original Nebula summary of the last 7 days of listening.
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+  const weekEntries = recentHistory.filter((h) => h.playedAt >= weekAgo);
+  const weekMinutes = Math.round(
+    weekEntries.reduce((sum, h) => sum + (h.track.durationMs || 0), 0) / 60000,
+  );
+  const artistPlayCounts = new Map<string, number>();
+  for (const h of weekEntries) {
+    const name = h.track.artists[0];
+    if (name) artistPlayCounts.set(name, (artistPlayCounts.get(name) ?? 0) + 1);
+  }
+  const topArtistOfWeek =
+    [...artistPlayCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
+  const ambienceChips: Array<{
+    id: 'rain' | 'vinyl' | 'hearth';
+    label: string;
+    icon: React.ReactNode;
+    active: boolean;
+  }> = [
+    {
+      id: 'rain',
+      label: 'Rain',
+      icon: <CloudRain className="h-3.5 w-3.5" />,
+      active: Boolean(ambient && ambient.rainLevel > 0.02),
+    },
+    {
+      id: 'vinyl',
+      label: 'Vinyl',
+      icon: <Disc3 className="h-3.5 w-3.5" />,
+      active: Boolean(ambient && ambient.vinylLevel > 0.02),
+    },
+    {
+      id: 'hearth',
+      label: 'Hearth',
+      icon: <Flame className="h-3.5 w-3.5" />,
+      active: Boolean(ambient && ambient.hearthLevel > 0.02),
+    },
+  ];
+
   return (
-    <div className="space-y-7">
-      {/* Cloud-Shaped Greeting Hero & Quick Picks */}
-      <CloudCard shape="cloud" className="p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F2942]">
-              {getTimeGreeting()}, {displayName}
-            </h1>
-            <p className="text-xs sm:text-sm text-[#4E6F8E] mt-1">
-              {aromaProfile.label} ({aromaProfile.subtitle}) ·{' '}
-              {spotifyConnected
-                ? 'Synced with your Spotify library.'
-                : 'Import any public Spotify playlist or search playlists & songs.'}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <CloudButton variant="soft" size="sm" onClick={onOpenLibrary}>
-              Your Library
-            </CloudButton>
-          </div>
+    <div className="space-y-10">
+      {/* Greeting + quick picks */}
+      <section>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[32px] leading-tight font-bold text-white">
+            {getTimeGreeting()}
+            {displayName ? (
+              <span className="text-[#ffd60a]">
+                , {displayName.split(' ')[0]}
+              </span>
+            ) : null}
+          </h1>
+          <button
+            type="button"
+            onClick={onOpenLibrary}
+            className="cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-bold text-black transition-transform hover:scale-105"
+          >
+            Your Library
+          </button>
         </div>
+        <p className="-mt-2 mb-4 text-sm text-[#b3b3b3]">
+          {spotifyConnected
+            ? 'Synced with your Spotify library — plays record straight to your account.'
+            : 'Connect Spotify to stream full songs from your account, or import any public playlist.'}
+        </p>
 
-        {/* One-Tap Sky Soundscape Layer Mixer */}
-        {ambient && onToggleAmbientLayer && (
-          <div className="flex flex-wrap items-center gap-2 mb-5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#2C92D5] mr-1 flex items-center gap-1 whitespace-nowrap">
-              <Sparkles className="w-3.5 h-3.5" />
-              Sky Soundscape:
+        {weekEntries.length > 0 && (
+          <div className="mb-5 flex flex-wrap gap-2" aria-label="Your orbit stats this week">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-sm text-[#b3b3b3] backdrop-blur-md">
+              <Activity className="h-4 w-4 text-[#ffd60a]" />
+              <span>
+                <b className="text-white">{weekMinutes} min</b> listened this week
+              </span>
             </span>
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => onToggleAmbientLayer('rain')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border transition-colors whitespace-nowrap shrink-0 ${
-                ambient.rainLevel > 0.02
-                  ? 'bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white border-white shadow-sm'
-                  : 'bg-white/78 hover:bg-white text-[#17669B] border-white'
-              }`}
-            >
-              <CloudRain className="w-3.5 h-3.5" />
-              <span>Soft Rain</span>
-            </motion.button>
-
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => onToggleAmbientLayer('vinyl')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border transition-colors whitespace-nowrap shrink-0 ${
-                ambient.vinylLevel > 0.02
-                  ? 'bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white border-white shadow-sm'
-                  : 'bg-white/78 hover:bg-white text-[#17669B] border-white'
-              }`}
-            >
-              <Disc3 className="w-3.5 h-3.5" />
-              <span>Vinyl Crackle</span>
-            </motion.button>
-
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => onToggleAmbientLayer('hearth')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border transition-colors whitespace-nowrap shrink-0 ${
-                ambient.hearthLevel > 0.02
-                  ? 'bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white border-white shadow-sm'
-                  : 'bg-white/78 hover:bg-white text-[#17669B] border-white'
-              }`}
-            >
-              <Flame className="w-3.5 h-3.5" />
-              <span>Sunlit Hearth</span>
-            </motion.button>
-
-            {hasAnyAmbience && (
-              <motion.button
-                type="button"
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => onToggleAmbientLayer('clear')}
-                className="inline-flex items-center px-2.5 py-1.5 rounded-full text-[11px] font-semibold text-[#4E6F8E] hover:text-[#0F2942] bg-white/55 hover:bg-white border border-white/80 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                Clear Sky
-              </motion.button>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-sm text-[#b3b3b3] backdrop-blur-md">
+              <Clock3 className="h-4 w-4 text-[#ffd60a]" />
+              <span>
+                <b className="text-white">{weekEntries.length}</b> plays in orbit
+              </span>
+            </span>
+            {topArtistOfWeek && (
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-sm text-[#b3b3b3] backdrop-blur-md">
+                <Trophy className="h-4 w-4 text-[#ffd60a]" />
+                <span>
+                  Top artist · <b className="text-white">{topArtistOfWeek}</b>
+                </span>
+              </span>
             )}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {ambient && onToggleAmbientLayer && (
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-medium text-[#a7a7a7]">
+              Background ambience:
+            </span>
+            {ambienceChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => onToggleAmbientLayer(chip.id)}
+                aria-pressed={chip.active}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-bold transition-colors ${
+                  chip.active
+                    ? 'bg-[#ffd60a] text-black hover:bg-[#ffe14d]'
+                    : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
+                }`}
+              >
+                {chip.icon}
+                <span>{chip.label}</span>
+              </button>
+            ))}
+            {hasAnyAmbience && (
+              <button
+                type="button"
+                onClick={() => onToggleAmbientLayer('clear')}
+                className="cursor-pointer rounded-full px-2 py-1.5 text-sm font-bold text-[#b3b3b3] transition-colors hover:text-white"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-4">
           {quickPlayPlaylists.map((pl, idx) => (
             <motion.div
               key={`quick_${pl.sourceKind}_${pl.id}`}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ ...CLOUD_SPRING, delay: idx * 0.035 }}
-              whileHover={{ y: -2.5, scale: 1.014 }}
-              whileTap={{ scale: 0.985 }}
+              transition={{ duration: 0.2, delay: idx * 0.03 }}
               onClick={() => onOpenPlaylist(pl.id, pl.sourceKind)}
-              className="group flex items-center justify-between gap-3 p-2 pr-3.5 rounded-full bg-white/88 hover:bg-white border border-white cursor-pointer shadow-sm"
+              className="group flex h-16 cursor-pointer items-center gap-3 overflow-hidden rounded bg-white/[0.08] pr-2 transition-colors hover:bg-white/[0.16]"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                {pl.imageUrl ? (
-                  <img
-                    src={pl.imageUrl}
-                    alt={pl.name}
-                    referrerPolicy="no-referrer"
-                    className="w-12 h-12 object-cover rounded-full border border-white shrink-0"
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#D8F3FF] to-[#BFEFFF] text-[#17669B] flex items-center justify-center border border-white shrink-0">
-                    <Cloud className="w-5 h-5" />
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <div className="font-display text-sm font-semibold text-[#0F2942] truncate">
-                    {pl.name}
-                  </div>
-                  <div className="text-xs text-[#527494] truncate">
-                    {pl.trackCount} songs · {pl.ownerName || 'Spotify'}
-                  </div>
+              {pl.imageUrl ? (
+                <img
+                  src={pl.imageUrl}
+                  alt={pl.name}
+                  referrerPolicy="no-referrer"
+                  className="h-16 w-16 shrink-0 object-cover shadow"
+                />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-white/[0.10] text-[#b3b3b3]">
+                  <Music2 className="h-6 w-6" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-base font-bold text-white">
+                  {pl.name}
+                </div>
+                <div className="truncate text-sm text-[#b3b3b3]">
+                  {pl.trackCount} songs · {cleanOwner(pl.ownerName)}
                 </div>
               </div>
-
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
-                aria-label={`Play ${pl.name}`}
-                onClick={(e) => {
-                  e.stopPropagation();
+              <GreenPlayButton
+                label={`Play ${pl.name}`}
+                className="mr-1 h-12 w-12"
+                onClick={() =>
                   onPlayPlaylist(
                     pl.tracks && pl.tracks.length > 0 ? pl.tracks : starterTracks,
                     pl.id,
                     pl.sourceKind,
-                  );
-                }}
-                className="w-9 h-9 rounded-full bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white flex items-center justify-center shadow-md opacity-90 group-hover:opacity-100 transition-opacity cursor-pointer shrink-0"
-              >
-                <Play className="w-4 h-4 fill-current ml-0.5" />
-              </motion.button>
+                  )
+                }
+              />
             </motion.div>
           ))}
         </div>
-      </CloudCard>
+      </section>
 
-      {/* Top Artists (when signed in to Spotify) */}
+      {/* Top artists */}
       {topArtists.length > 0 && (
         <section>
-          <div className="flex items-center justify-between mb-3.5 px-1">
-            <h2 className="font-display text-xl font-semibold text-[#0F2942]">
-              Your Top Artists
-            </h2>
-            <span className="text-xs text-[#2A4C6E]">
-              Click an artist to explore discography
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+          <SectionHeader title="Your top artists" hint="Click an artist to explore their music" />
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
             {topArtists.slice(0, 6).map((artist, idx) => (
-              <CloudCard
+              <motion.div
                 key={artist.id}
-                interactive
-                shape="cloud"
-                staggerDelay={idx * 0.03}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: idx * 0.03 }}
                 onClick={() => onOpenArtist(artist.name, artist.id)}
-                className="p-4 flex flex-col items-center text-center gap-2.5"
+                className="group flex cursor-pointer flex-col items-center gap-3 rounded-2xl p-4 text-center transition-colors hover:bg-white/[0.10]"
               >
                 {artist.imageUrl ? (
                   <img
                     src={artist.imageUrl}
                     alt={artist.name}
                     referrerPolicy="no-referrer"
-                    className="w-20 h-20 object-cover rounded-full border-2 border-white shadow-sm"
+                    className="aspect-square w-full rounded-full object-cover shadow-lg"
                   />
                 ) : (
-                  <div className="w-20 h-20 rounded-full bg-[#E3F4FF] text-[#2484C4] flex items-center justify-center border-2 border-white">
-                    <UserCheck className="w-8 h-8" />
+                  <div className="flex aspect-square w-full items-center justify-center rounded-full bg-white/[0.10] text-[#b3b3b3]">
+                    <UserCheck className="h-10 w-10" />
                   </div>
                 )}
                 <div className="min-w-0 w-full">
-                  <div className="font-display text-sm font-semibold text-[#0F2942] truncate">
+                  <div className="truncate text-base font-bold text-white">
                     {artist.name}
                   </div>
-                  <div className="text-[11px] text-[#527494] truncate capitalize">
+                  <div className="truncate text-sm text-[#b3b3b3] capitalize">
                     {artist.genres?.[0] || 'Artist'}
                   </div>
                 </div>
-              </CloudCard>
+              </motion.div>
             ))}
           </div>
         </section>
       )}
 
-      {/* Non-duplicated Playlists Shelf */}
+      {/* Playlist shelf */}
       {shelfPlaylists.length > 0 && (
         <section>
-          <div className="flex items-center justify-between mb-3.5 px-1">
-            <h2 className="font-display text-xl font-semibold text-[#0F2942]">
-              {shelfTitle}
-            </h2>
-            <span className="text-xs text-[#2A4C6E]">
-              {loadingFeatured ? 'Refreshing sky playlists...' : 'Click to inspect songs'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-5">
+          <SectionHeader
+            title={shelfTitle}
+            hint={loadingFeatured ? 'Refreshing playlists…' : 'Click a playlist to see its songs'}
+          />
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4">
             {shelfPlaylists.map((pl, idx) => (
-              <CloudCard
+              <motion.div
                 key={`shelf_${pl.sourceKind}_${pl.id}`}
-                interactive
-                staggerDelay={idx * 0.04}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: idx * 0.03 }}
                 onClick={() => onOpenPlaylist(pl.id, pl.sourceKind)}
-                className="p-4 flex flex-col gap-3 group"
+                className="group cursor-pointer rounded-2xl p-4 transition-colors hover:bg-white/[0.10]"
               >
-                <div className="relative aspect-square w-full overflow-hidden rounded-3xl border border-white bg-[#E3F4FF]">
+                <div className="relative aspect-square w-full">
                   {pl.imageUrl ? (
                     <img
                       src={pl.imageUrl}
                       alt={pl.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="h-full w-full rounded-xl object-cover shadow-lg"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#2484C4]">
-                      <Cloud className="w-10 h-10" />
+                    <div className="flex h-full w-full items-center justify-center rounded-xl bg-white/[0.10] text-[#b3b3b3] shadow-lg">
+                      <Music2 className="h-12 w-12" />
                     </div>
                   )}
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.12 }}
-                    whileTap={{ scale: 0.9 }}
-                    aria-label={`Play ${pl.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
+                  <GreenPlayButton
+                    label={`Play ${pl.name}`}
+                    className="absolute right-2 bottom-2"
+                    onClick={() =>
                       onPlayPlaylist(
                         pl.tracks && pl.tracks.length > 0 ? pl.tracks : starterTracks,
                         pl.id,
                         pl.sourceKind,
-                      );
-                    }}
-                    className="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white flex items-center justify-center shadow-lg opacity-95 cursor-pointer"
-                  >
-                    <Play className="w-4 h-4 fill-current ml-0.5" />
-                  </motion.button>
+                      )
+                    }
+                  />
                 </div>
-
-                <div className="min-w-0">
-                  <div className="font-display text-sm font-semibold text-[#0F2942] truncate">
+                <div className="mt-4 min-w-0">
+                  <div className="truncate text-base font-bold text-white">
                     {pl.name}
                   </div>
-                  <div className="text-xs text-[#527494] truncate mt-0.5">
-                    {pl.trackCount} songs · {pl.ownerName || 'Spotify'}
+                  <div className="mt-1 line-clamp-2 text-sm text-[#b3b3b3]">
+                    {pl.trackCount} songs · {cleanOwner(pl.ownerName)}
                   </div>
                 </div>
-              </CloudCard>
+              </motion.div>
             ))}
           </div>
         </section>
       )}
 
-      {/* Spotify Browse Categories (when signed in) */}
+      {/* Browse categories */}
       {categories.length > 0 && (
         <section>
-          <h2 className="font-display text-xl font-semibold text-[#0F2942] mb-3.5 px-1">
-            Browse Genres &amp; Moods
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-3.5">
-            {categories.slice(0, 6).map((cat, idx) => (
+          <SectionHeader title="Browse by genre & mood" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {categories.slice(0, 8).map((cat, idx) => (
               <motion.button
                 key={cat.id}
                 type="button"
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ ...CLOUD_SPRING, delay: idx * 0.03 }}
-                whileHover={{ y: -3, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
+                transition={{ duration: 0.2, delay: idx * 0.03 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={() => onBrowseCategory(cat.name)}
-                className="cloud-surface cloud-silhouette p-4 flex items-center gap-3 text-left cursor-pointer"
+                className="relative h-28 cursor-pointer overflow-hidden rounded-2xl p-4 text-left shadow"
+                style={{
+                  backgroundColor: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
+                }}
               >
+                <span className="relative z-10 text-xl font-bold text-white">
+                  {cat.name}
+                </span>
                 {cat.imageUrl && (
                   <img
                     src={cat.imageUrl}
-                    alt={cat.name}
+                    alt=""
                     referrerPolicy="no-referrer"
-                    className="w-10 h-10 rounded-2xl object-cover border border-white shrink-0"
+                    className="absolute -right-4 -bottom-2 h-20 w-20 rotate-[24deg] rounded object-cover shadow-[-4px_4px_12px_rgba(0,0,0,0.4)]"
                   />
                 )}
-                <span className="font-display text-xs sm:text-sm font-semibold text-[#0F2942] truncate">
-                  {cat.name}
-                </span>
               </motion.button>
             ))}
           </div>
         </section>
       )}
 
-      {/* Smart Taste Predictions (Adapts from Full Listens, Repeats, Favorites & Early Skips) */}
+      {/* Picked for you */}
       <section>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3.5 px-1">
-          <div>
-            <h2 className="font-display text-xl font-semibold text-[#0F2942] flex items-center gap-2">
-              <Sparkles className="w-4.5 h-4.5 text-[#2C92D5]" />
-              <span>Picked For Your Taste</span>
-            </h2>
-            {tasteSummary && (
-              <p className="text-xs text-[#2A4C6E] mt-0.5">{tasteSummary}</p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
+        <SectionHeader
+          title="Picked for you"
+          hint={
+            tasteSummary ||
+            'Based on what you play, finish, repeat and skip early'
+          }
+        >
+          <div className="flex shrink-0 items-center gap-2">
             {onToggleSmartRadio && (
-              <CloudButton
-                size="sm"
-                variant={smartRadioEnabled ? 'primary' : 'soft'}
+              <button
+                type="button"
                 onClick={onToggleSmartRadio}
-                title="Automatically queue fresh related songs & adapt away from early skips"
+                aria-pressed={smartRadioEnabled}
+                title="Automatically queue fresh related songs and adapt away from early skips"
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
+                  smartRadioEnabled
+                    ? 'bg-[#ffd60a] text-black hover:bg-[#ffe14d]'
+                    : 'border border-[#727272] text-white hover:border-white'
+                }`}
               >
-                <Radio className="w-3.5 h-3.5" />
-                <span>Auto Radio: {smartRadioEnabled ? 'On' : 'Off'}</span>
-              </CloudButton>
+                <Radio className="h-4 w-4" />
+                <span>Auto Radio {smartRadioEnabled ? 'On' : 'Off'}</span>
+              </button>
             )}
             {onRefreshRecommendations && (
-              <CloudButton
-                size="sm"
-                variant="soft"
+              <button
+                type="button"
                 onClick={onRefreshRecommendations}
                 disabled={loadingRecommendations}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-black transition-transform hover:scale-105 disabled:opacity-50"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 ${
-                    loadingRecommendations ? 'animate-spin' : ''
-                  }`}
+                  className={`h-4 w-4 ${loadingRecommendations ? 'animate-spin' : ''}`}
                 />
-                <span>{loadingRecommendations ? 'Finding...' : 'Fresh Mix'}</span>
-              </CloudButton>
+                <span>{loadingRecommendations ? 'Finding…' : 'Fresh Mix'}</span>
+              </button>
             )}
           </div>
-        </div>
+        </SectionHeader>
 
         <TrackListTable
           tracks={
@@ -509,18 +548,10 @@ export const HomePage: React.FC<HomePageProps> = ({
         />
       </section>
 
-      {/* Recently Played History */}
+      {/* Recently played */}
       {(recentHistory.length > 0 || spotifyRecentTracks.length > 0) && (
         <section>
-          <div className="flex items-center justify-between mb-3.5 px-1">
-            <h2 className="font-display text-xl font-semibold text-[#0F2942]">
-              Jump Back In
-            </h2>
-            <span className="text-xs text-[#2A4C6E]">
-              Recently played tracks
-            </span>
-          </div>
-
+          <SectionHeader title="Jump back in" hint="Recently played tracks" />
           <TrackListTable
             tracks={jumpBackTracks}
             currentTrackId={currentTrackId}

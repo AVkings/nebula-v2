@@ -5,11 +5,12 @@ import { CheckCircle2, X } from 'lucide-react';
 
 export const CLOUD_SPRING = {
   type: 'spring' as const,
-  stiffness: 340,
-  damping: 24,
-  mass: 0.8,
+  stiffness: 400,
+  damping: 32,
+  mass: 0.7,
 };
 
+/** Aurora equalizer bars — the "now playing" indicator. */
 export const EqualizerWave: React.FC<{ active?: boolean; className?: string }> = ({
   active = true,
   className = '',
@@ -18,17 +19,18 @@ export const EqualizerWave: React.FC<{ active?: boolean; className?: string }> =
     { delay: 0, h: ['30%', '95%', '45%', '80%', '30%'] },
     { delay: 0.14, h: ['75%', '35%', '100%', '40%', '75%'] },
     { delay: 0.28, h: ['45%', '85%', '30%', '95%', '45%'] },
+    { delay: 0.42, h: ['60%', '40%', '85%', '35%', '60%'] },
   ];
 
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex items-end gap-[2px] h-3.5 w-3.5 ${className}`}
+      className={`inline-flex items-end gap-[2px] h-3.5 w-4 ${className}`}
     >
       {bars.map((bar, i) => (
         <motion.span
           key={i}
-          className="w-[3px] rounded-full bg-[#2C92D5]"
+          className="w-[3px] rounded-full bg-[#ffd60a]"
           animate={active ? { height: bar.h } : { height: '35%' }}
           transition={
             active
@@ -65,36 +67,38 @@ export const CloudButton: React.FC<CloudButtonProps> = ({
 }) => {
   const variantStyles = {
     primary:
-      'bg-gradient-to-b from-[#3EA2E3] to-[#237EC0] text-white border border-white/80 shadow-[0_8px_20px_-6px_rgba(35,126,192,0.5),inset_0_1px_2px_rgba(255,255,255,0.55)] hover:from-[#4BAEEB] hover:to-[#2988CC]',
+      'bg-[#ffd60a] text-black font-bold border border-transparent shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:shadow-[0_10px_32px_rgba(0,0,0,0.45)]',
     soft:
-      'bg-white/85 text-[#0F2942] border border-white shadow-[0_6px_18px_-6px_rgba(58,142,198,0.28),inset_0_1px_4px_rgba(255,255,255,1)] hover:bg-white',
+      shape === 'orb'
+        ? 'bg-white/[0.07] text-white border border-white/10 backdrop-blur-md hover:bg-white/[0.14]'
+        : 'bg-white/[0.08] text-white font-semibold border border-white/12 backdrop-blur-md hover:bg-white/[0.15]',
     ghost:
-      'bg-white/45 text-[#1B4063] border border-white/75 hover:bg-white/80',
+      'bg-transparent text-[#b3b3b3] border border-transparent hover:text-white hover:bg-white/[0.06]',
     shield:
-      'bg-gradient-to-b from-[#F5FBFF] to-[#DCF2FF] text-[#114A76] border border-white shadow-[0_6px_18px_-6px_rgba(56,152,212,0.3)] hover:from-white hover:to-[#E8F7FF]',
+      'bg-white/[0.07] text-white border border-white/10 backdrop-blur-md hover:bg-white/[0.13]',
   }[variant];
 
   const sizeStyles =
     shape === 'orb'
       ? {
-          sm: 'w-9 h-9 p-0',
-          md: 'w-10 h-10 p-0',
-          lg: 'w-12 h-12 p-0',
+          sm: 'w-8 h-8 p-0 text-sm',
+          md: 'w-10 h-10 p-0 text-sm',
+          lg: 'w-12 h-12 p-0 text-base',
         }[size]
       : {
-          sm: 'px-3.5 py-2 text-xs min-h-[36px]',
-          md: 'px-4.5 py-2.5 text-sm min-h-[40px]',
-          lg: 'px-6 py-3 text-sm sm:text-base min-h-[44px]',
+          sm: 'px-4 py-1.5 text-sm min-h-[32px]',
+          md: 'px-5 py-2.5 text-sm min-h-[40px]',
+          lg: 'px-6 py-3 text-base min-h-[48px]',
         }[size];
 
   return (
     <motion.button
       type={type}
       disabled={disabled}
-      whileHover={disabled ? undefined : { scale: 1.03, y: -1.5 }}
-      whileTap={disabled ? undefined : { scale: 0.95 }}
+      whileHover={disabled ? undefined : { scale: shape === 'orb' ? 1.06 : 1.03 }}
+      whileTap={disabled ? undefined : { scale: 0.97 }}
       transition={CLOUD_SPRING}
-      className={`inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17669B] disabled:opacity-45 disabled:cursor-not-allowed rounded-full ${variantStyles} ${sizeStyles} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a] disabled:opacity-40 disabled:cursor-not-allowed rounded-full ${variantStyles} ${sizeStyles} ${className}`}
       {...rest}
     >
       {children}
@@ -124,17 +128,17 @@ export const CloudInput: React.FC<CloudInputProps> = ({
 
   return (
     <div
-      className={`relative flex items-center bg-white/88 border border-white rounded-full shadow-[0_6px_20px_-6px_rgba(58,142,198,0.22),inset_0_1px_4px_rgba(255,255,255,1)] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#64BAE8] transition-all ${containerClassName}`}
+      className={`group relative flex items-center rounded-full border border-white/10 bg-white/[0.05] backdrop-blur-md transition-colors hover:border-white/25 focus-within:border-[#ffd60a] focus-within:bg-white/[0.08] ${containerClassName}`}
     >
       {icon && (
-        <span className="pl-4 pr-1 text-[#4E6F8E] flex items-center shrink-0">
+        <span className="pl-4 pr-1 text-[#a7a7a7] group-focus-within:text-white flex items-center shrink-0">
           {icon}
         </span>
       )}
       <input
         ref={inputRef}
         value={value}
-        className={`w-full bg-transparent px-4 py-2.5 text-sm text-[#0F2942] placeholder:text-[#6686A4] focus:outline-none ${
+        className={`w-full bg-transparent px-4 py-2.5 text-sm text-white placeholder:text-[#a7a7a7] focus:outline-none ${
           icon ? 'pl-2' : ''
         } ${rightElement || (onClear && hasValue) ? 'pr-2' : ''} ${className}`}
         {...rest}
@@ -148,9 +152,9 @@ export const CloudInput: React.FC<CloudInputProps> = ({
           whileTap={{ scale: 0.85 }}
           aria-label="Clear text"
           onClick={onClear}
-          className="mr-2 w-6 h-6 rounded-full bg-[#E6F5FF] hover:bg-[#CCE9FA] text-[#365B7D] flex items-center justify-center cursor-pointer shrink-0"
+          className="mr-2 w-6 h-6 rounded-full text-[#b3b3b3] hover:text-white flex items-center justify-center cursor-pointer shrink-0"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-4 h-4" />
         </motion.button>
       )}
       {rightElement && <div className="pr-2 shrink-0">{rightElement}</div>}
@@ -167,26 +171,23 @@ interface CloudCardProps extends Omit<HTMLMotionProps<'div'>, 'children'> {
 
 export const CloudCard: React.FC<CloudCardProps> = ({
   interactive = false,
-  shape = 'card',
   staggerDelay = 0,
   className = '',
   children,
   ...rest
 }) => {
-  const shapeClass =
-    shape === 'cloud'
-      ? 'cloud-surface cloud-silhouette'
-      : 'cloud-surface cloud-blob-card';
+  const base = interactive
+    ? 'border border-transparent bg-transparent hover:bg-white/[0.07]'
+    : 'border border-white/[0.08] bg-white/[0.045] backdrop-blur-xl';
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12, scale: 0.99 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ ...CLOUD_SPRING, delay: Math.min(staggerDelay, 0.25) }}
-      whileHover={interactive ? { y: -3, scale: 1.012 } : undefined}
-      whileTap={interactive ? { scale: 0.985 } : undefined}
-      className={`relative ${shapeClass} p-5 sm:p-6 transition-colors ${
-        interactive ? 'cursor-pointer hover:bg-white/90' : ''
+      whileTap={interactive ? { scale: 0.99 } : undefined}
+      className={`relative rounded-2xl transition-colors p-5 sm:p-6 ${base} ${
+        interactive ? 'cursor-pointer' : ''
       } ${className}`}
       {...rest}
     >
@@ -210,7 +211,6 @@ export const CloudModal: React.FC<CloudModalProps> = ({
   onClose,
   title,
   subtitle,
-  bobbing = false,
   maxWidthClass = 'max-w-2xl',
   children,
 }) => {
@@ -234,51 +234,30 @@ export const CloudModal: React.FC<CloudModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-6 bg-[#5BB4E6]/38 backdrop-blur-md"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-[#0a0a0b]/70 p-4 backdrop-blur-sm sm:p-6"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 20 }}
-            animate={
-              bobbing
-                ? {
-                    opacity: 1,
-                    scale: 1,
-                    y: [0, -6, 0],
-                  }
-                : { opacity: 1, scale: 1, y: 0 }
-            }
-            exit={{ opacity: 0, scale: 0.94, y: 16 }}
-            transition={
-              bobbing
-                ? {
-                    opacity: { duration: 0.2 },
-                    scale: CLOUD_SPRING,
-                    y: {
-                      repeat: Infinity,
-                      repeatType: 'mirror',
-                      duration: 4.2,
-                      ease: 'easeInOut',
-                    },
-                  }
-                : CLOUD_SPRING
-            }
-            className={`relative w-full ${maxWidthClass} max-h-[86vh] overflow-y-auto cloud-surface-solid cloud-blob-card p-6 sm:p-8 text-[#0F2942]`}
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            transition={CLOUD_SPRING}
+            className={`relative w-full ${maxWidthClass} max-h-[86vh] overflow-y-auto rounded-2xl border border-white/10 bg-[#151517]/95 p-6 text-white shadow-[0_24px_64px_rgba(0,0,0,0.6)] backdrop-blur-2xl sm:p-8`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
-                <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#0F2942] leading-tight">
+                <h2 className="font-display text-xl leading-tight font-bold text-white sm:text-2xl">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="text-sm text-[#4E6F8E] mt-1">{subtitle}</p>
+                  <p className="mt-1 text-sm text-[#b3b3b3]">{subtitle}</p>
                 )}
               </div>
               <CloudButton
                 shape="orb"
                 size="sm"
-                variant="soft"
+                variant="ghost"
                 aria-label={`Close ${title}`}
                 onClick={onClose}
               >
@@ -302,14 +281,14 @@ export const CloudToast: React.FC<{ message: string | null }> = ({ message }) =>
       {message && (
         <motion.div
           key={message}
-          initial={{ opacity: 0, y: -18, scale: 0.92 }}
+          initial={{ opacity: 0, y: 16, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -14, scale: 0.94 }}
+          exit={{ opacity: 0, y: 10, scale: 0.97 }}
           transition={CLOUD_SPRING}
-          className="fixed top-4 right-4 z-[130] cloud-surface-solid rounded-full px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-[#0F2942] pointer-events-none"
+          className="pointer-events-none fixed bottom-36 left-1/2 z-[130] flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full bg-[#ffd60a] py-2.5 pr-5 pl-3.5 text-sm font-bold text-white shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:bottom-40"
         >
-          <CheckCircle2 className="w-4 h-4 text-[#2C92D5] shrink-0" />
-          <span>{message}</span>
+          <CheckCircle2 className="h-4.5 w-4.5 shrink-0" />
+          <span className="truncate">{message}</span>
         </motion.div>
       )}
     </AnimatePresence>
