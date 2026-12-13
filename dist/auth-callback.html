@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nimbus · Spotify Sign-In</title>
+  </head>
+  <body
+    style="
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #5bb4e6 0%, #bfefff 100%);
+      color: #0f2942;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+    "
+  >
+    <div
+      id="status-card"
+      style="
+        max-width: 420px;
+        background: rgba(255, 255, 255, 0.94);
+        border-radius: 32px;
+        padding: 28px;
+        text-align: center;
+        box-shadow: 0 20px 45px rgba(35, 126, 192, 0.28);
+      "
+    >
+      <p id="status-msg" style="margin: 0 0 16px; font-size: 14px; line-height: 1.5">
+        Completing Spotify sign-in...
+      </p>
+      <button
+        id="close-btn"
+        onclick="window.close()"
+        style="
+          display: none;
+          border: none;
+          background: #237ec0;
+          color: #fff;
+          padding: 10px 22px;
+          border-radius: 999px;
+          font-weight: 600;
+          cursor: pointer;
+        "
+      >
+        Close Window
+      </button>
+    </div>
+
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var error = params.get('error');
+        var code = params.get('code');
+        var state = params.get('state');
+        var msgEl = document.getElementById('status-msg');
+        var closeBtn = document.getElementById('close-btn');
+        var channel =
+          typeof BroadcastChannel !== 'undefined'
+            ? new BroadcastChannel('nimbus_pkce_channel')
+            : null;
+
+        function showStatus(text, showClose) {
+          if (msgEl) msgEl.textContent = text;
+          if (closeBtn && showClose) closeBtn.style.display = 'inline-block';
+        }
+
+        function deliverPayload(payload) {
+          var delivered = false;
+          try {
+            if (window.opener && !window.opener.closed) {
+              window.opener.postMessage(payload, window.location.origin);
+              delivered = true;
+            }
+          } catch (e) {}
+          try {
+            if (channel) {
+              channel.postMessage(payload);
+              delivered = true;
+            }
+          } catch (e) {}
+          return delivered;
+        }
+
+        if (error) {
+          var errText = 'Spotify sign-in returned: ' + error;
+          deliverPayload({ type: 'OAUTH_AUTH_ERROR', error: errText });
+          showStatus(errText, true);
+          return;
+        }
+
+        if (!code || !state) {
+          showStatus('Missing authorization code or state from Spotify.', true);
+          return;
+        }
+
+        var sent = deliverPayload({
+          type: 'OAUTH_PKCE_CODE',
+          code: code,
+          state: state,
+        });
+
+        if (sent) {
+          showStatus('Signed in! Returning to Nimbus...', false);
+          window.setTimeout(function () {
+            try {
+              if (channel) channel.close();
+            } catch (e) {}
+            window.close();
+          }, 180);
+        } else {
+          showStatus('Please start Spotify Login from the main Nimbus window.', true);
+        }
+      })();
+    </script>
+  </body>
+</html>
