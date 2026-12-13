@@ -99,7 +99,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
   isLiked,
   lyrics,
   lyricsLoading,
-  lyricTheme = 'tunnel',
+  lyricTheme = 'royal',
   lyricOffsetMs = 0,
   playbackSourceLabel,
   onTogglePlay,

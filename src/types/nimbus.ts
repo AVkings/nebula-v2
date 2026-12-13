@@ -1,37 +1,16 @@
 export type ThemeId = 'cloud' | 'mist' | 'daylight';
 
 export type LyricThemeId =
-  | `v-${string}`
-  | 'tunnel'
-  | 'wall'
-  | 'wordwall'
+  | 'royal'
+  | 'lime'
   | 'book'
-  | 'serif'
-  | 'trail'
-  | 'rocket'
-  | 'lowpoly'
-  | 'paper'
-  | 'starburst'
-  | 'romance'
-  | 'anchor'
-  | 'sphere'
-  | 'mountain'
-  | 'spawncam'
-  | 'grid'
-  | 'typewriter'
-  | 'bounce'
-  | 'rings'
-  | 'spotlight'
-  | 'pixel'
-  | 'waveform'
-  | 'domino'
-  | 'origami'
-  | 'constellation'
-  | 'brush'
-  | 'credits'
-  | 'snowfall'
-  | 'kaleidoscope'
-  | 'tetris';
+  | 'condensed'
+  | 'echo'
+  | 'beam'
+  | 'glow'
+  | 'nebula'
+  | 'sunset'
+  | 'soft';
 
 export type AdBlockerMode = 'auto' | 'manual';
 

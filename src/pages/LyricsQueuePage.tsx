@@ -99,7 +99,7 @@ export const LyricsQueuePage: React.FC<LyricsQueuePageProps> = ({
   onPlayTrackFromQueue,
   onRemoveFromQueue,
   onClearQueue,
-  lyricTheme = 'tunnel',
+  lyricTheme = 'royal',
   onChangeLyricTheme,
   lyricOffsetMs = 0,
   onChangeLyricOffset,
