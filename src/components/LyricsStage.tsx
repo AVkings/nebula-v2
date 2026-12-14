@@ -4,6 +4,7 @@ import type { LyricLine } from '../types/nimbus';
 import { LYRIC_THEMES } from '../lyrics/lyricThemes';
 import { computeTiming, flattenWords } from '../lyrics/timing';
 import { detectLyricLanguage } from '../lyrics/language';
+import { MINE } from './MyStages';
 import { useLyricA11y } from '../lyrics/a11y';
 
 function useSmoothProgress(progressMs: number, isPlaying: boolean): number {
@@ -56,10 +57,18 @@ const BG: Record<LyricThemeId, React.CSSProperties> = {
   retro: { background: '#f284a2', color: '#faebcd', fontFamily: "'Abril Fatface', serif" },
   street: { background: '#121011', color: '#ff2424', fontFamily: "'Anton', sans-serif" },
   map: { background: 'radial-gradient(circle, #0b4a47, #041b1c 80%)', color: '#7fd1bb' },
+  rocket: { background: '#0b0d22', color: '#fff' },
+  lowpoly: { background: '#1c2f52', color: '#fff' },
+  paper: { background: '#e8ddc4', color: '#222' },
+  starburst: { background: '#2a1a5e', color: '#fff' },
+  romance: { background: '#3a1622', color: '#fff' },
+  anchor: { background: '#efeee8', color: '#222' },
+  sphere: { background: '#05060a', color: '#fff' },
+  mountain: { background: '#10203d', color: '#fff' },
+  thread: { background: '#160b2e', color: '#fff' },
+  anchorword: { background: '#101418', color: '#d8ff3e' },
   soft: { background: 'radial-gradient(ellipse at center, #f4f4ff 40%, #aeb4ee)', color: '#1a1c70' },
 };
-
-const PROSE = 'The evening settled slowly over the quiet street, and the lamps came on one after another. Somewhere a window was left open, and the wind turned the pages of a book that nobody was reading. ';
 
 const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: string; now: number; line: number; scale: number; latin: boolean }> = ({ line, id, text, prev, next, now, scale, latin }) => {
   const words = text.split(/\s+/).filter(Boolean);
@@ -69,7 +78,7 @@ const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: stri
   const sans = latin ? "'Jost', sans-serif" : undefined;
   const center = 'relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-[5cqw] text-center font-extrabold leading-[1.05]';
   const wrap = (children: React.ReactNode, style?: React.CSSProperties) => (
-    <div className={center} style={{ fontFamily: sans, ...BG[id], ...style }}>{children}</div>
+    <div className={center} style={{ ...BG[id], ...style, ...(latin ? { fontFamily: style?.fontFamily ?? BG[id].fontFamily ?? sans } : { fontFamily: 'inherit' }) }}>{children}</div>
   );
 
   if (id === 'royal') {
@@ -82,12 +91,6 @@ const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: stri
     <p key={`g${i}`} aria-hidden="true" className="vibe-blur absolute whitespace-nowrap opacity-10" style={{ fontSize: size(28) }}>{word}</p>
     <p key={i} className="vibe-blur relative" style={{ fontSize: size(9) }}>{word}</p>
   </>);
-  if (id === 'book') return wrap(
-    <p key={text} className="vibe-rise text-left italic opacity-95" style={{ fontSize: size(5.6), lineHeight: 1.35 }}>
-      <span className="opacity-60">{PROSE} </span>
-      <span className="not-italic">{words.map((w, k) => <React.Fragment key={k}><span style={k === i ? { background: '#f4f03a' } : k < i ? undefined : { opacity: 0.75 }}>{w}</span>{' '}</React.Fragment>)}</span>
-      <span className="opacity-60">{PROSE}</span>
-    </p>, { padding: 0 });
   if (id === 'soft') return wrap(<>
     <p className="font-medium opacity-60" style={{ fontSize: size(3.4) }}>{prev}</p>
     <p className="my-[2cqh]" style={{ fontSize: size(6) }}>{words.map((w, k) => <span key={k} className="mx-[0.14em] inline-block" style={k === i ? { color: '#2b2fe0', transform: 'scale(1.18)' } : { opacity: k < i ? 1 : 0.55 }}>{w}</span>)}</p>
@@ -127,6 +130,20 @@ const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: stri
         <p key={i} className="vibe-pop" style={{ fontSize: size(15), color: i % 2 ? '#fff' : '#48b597' }}>{word}</p>
       </div>
     </>, { background: 'radial-gradient(circle, #0b4a47, #041b1c 80%)', color: '#7fd1bb' });
+  }
+  if (id === 'thread') {
+    // The thread takes a new shape on every word, and the line is written along it.
+    const y = (k: number) => 150 + Math.sin(k * 2.3 + i * 1.7 + line) * 90;
+    const path = `M 20 ${y(0)} C 220 ${y(1)}, 320 ${y(2)}, 500 ${y(3)} S 820 ${y(4)}, 980 ${y(5)}`;
+    return wrap(
+      <svg viewBox="0 0 1000 300" className="h-full w-full" role="img" aria-label={text}>
+        <path id="lyric-thread" d={path} fill="none" stroke="#ff7ac8" strokeWidth="3" />
+        <text fontSize={Math.min(58, 1500 / Math.max(1, text.length))} fill="#fff" dy="-14">
+          <textPath href="#lyric-thread" startOffset="50%" textAnchor="middle">
+            {words.map((w, k) => <tspan key={k} fill={k === i ? '#ffe45c' : '#fff'} opacity={k <= i ? 1 : 0.4}>{w} </tspan>)}
+          </textPath>
+        </text>
+      </svg>, { background: '#160b2e' });
   }
   // beam, nebula, sunset: small previous word, big current word, small next word
   const side = (w: string | undefined, x: string) => <p className="h-[1.2em] opacity-75" style={{ fontSize: size(5), transform: `translateX(${x})` }}>{w}</p>;
@@ -183,7 +200,7 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({ syncedLines, plainLyri
       <span className="sr-only" aria-live="polite">{announce ? line?.text : ''}</span>
       {line && !loading ? (
         <div className="h-full cursor-pointer" onClick={() => onSeek(syncedLines[at + 1]?.timeMs ?? line.timeMs)}>
-          <Stage id={theme} text={line.text} prev={syncedLines[at - 1]?.text ?? ''} next={syncedLines[at + 1]?.text ?? ''} now={timing.activeLineIdx < 0 ? 0 : timing.lineWordIdx} line={at} scale={a11y.scale} latin={!lang.nonLatin} />
+          {MINE[theme] ? <div className="h-full" style={{ zoom: a11y.scale }}>{MINE[theme]!({ words: line.text.split(/\s+/).filter(Boolean), i: Math.max(0, timing.lineWordIdx), line: at, hindi: lang.lang === 'hi', latin: !lang.nonLatin })}</div> : <Stage id={theme} text={line.text} prev={syncedLines[at - 1]?.text ?? ''} next={syncedLines[at + 1]?.text ?? ''} now={timing.activeLineIdx < 0 ? 0 : timing.lineWordIdx} line={at} scale={a11y.scale} latin={!lang.nonLatin} />}
         </div>
       ) : (
         <div className="h-full overflow-y-auto px-6 py-8 text-center text-lg font-bold whitespace-pre-line" style={BG[theme]}>

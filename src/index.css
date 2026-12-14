@@ -619,3 +619,25 @@ input[type='range'].sp-range:hover::-moz-range-thumb {
 @keyframes map-drift { from { transform: rotate(-12deg) translateX(-4%); } to { transform: rotate(-6deg) translateX(4%) scale(1.08); } }
 @keyframes retro-spin { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) { .map-drift, .retro-spin { animation: none; } }
+.my-twinkle { animation: my-tw 1.2s ease-in-out infinite alternate; }
+.my-float { animation: my-fl 1.6s ease-in-out infinite alternate; }
+.my-spin3d { animation: my-sp .5s ease-out both; }
+.my-turn { animation: my-tu .7s ease-out both; }
+.my-write { animation: my-wr .45s ease-out both; }
+.my-burst { animation: my-bu .6s ease-out both; }
+.my-pop { animation: my-po .5s ease-out both; }
+.my-rise { animation: my-ri 9s linear infinite; }
+.my-scroll { animation: my-sc 8s linear both; }
+.my-orbit { animation: my-or 9s linear infinite; }
+.my-ridge { transition: d .35s ease-out; }
+@keyframes my-tw { to { opacity: .25; } }
+@keyframes my-fl { to { translate: 0 -8%; } }
+@keyframes my-sp { from { transform: rotateY(90deg) scale(.6); } }
+@keyframes my-tu { from { transform: rotateY(-95deg); } }
+@keyframes my-wr { from { clip-path: inset(0 100% 0 0); } }
+@keyframes my-bu { from { transform: scale(0) rotate(-140deg); } }
+@keyframes my-po { from { scale: 0; } }
+@keyframes my-ri { to { translate: 0 -130cqh; } }
+@keyframes my-sc { to { translate: 0 -18%; } }
+@keyframes my-or { from { transform: rotate(var(--r)) rotateX(72deg) rotate(0); } to { transform: rotate(var(--r)) rotateX(72deg) rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { [class*="my-"] { animation: none !important; transition: none !important; } }

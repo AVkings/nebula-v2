@@ -20,6 +20,16 @@ export const LYRIC_THEMES: LyricThemeDef[] = [
   { id: 'retro', name: 'Retro Pop', swatch: '#f284a2' },
   { id: 'street', name: 'Street Cut', swatch: '#121011' },
   { id: 'map', name: 'Night Map', swatch: '#06302f' },
+  { id: 'rocket', name: 'Cozy Rocket', swatch: '#0b0d22' },
+  { id: 'lowpoly', name: 'Low Poly 3D', swatch: '#1c2f52' },
+  { id: 'paper', name: 'Paper Craft', swatch: '#e8ddc4' },
+  { id: 'starburst', name: 'Star Burst', swatch: '#2a1a5e' },
+  { id: 'romance', name: 'Romance Live', swatch: '#3a1622' },
+  { id: 'anchor', name: 'Newspaper', swatch: '#efeee8' },
+  { id: 'sphere', name: 'Glass Sphere', swatch: '#05060a' },
+  { id: 'mountain', name: 'Mountain Thread', swatch: '#10203d' },
+  { id: 'thread', name: 'Living Thread', swatch: '#160b2e' },
+  { id: 'anchorword', name: 'Still Word', swatch: '#101418' },
 ];
 
 export function getLyricTheme(id: LyricThemeId): LyricThemeDef {

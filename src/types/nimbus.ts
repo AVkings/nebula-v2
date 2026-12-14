@@ -13,7 +13,17 @@ export type LyricThemeId =
   | 'soft'
   | 'retro'
   | 'street'
-  | 'map';
+  | 'map'
+  | 'rocket'
+  | 'lowpoly'
+  | 'paper'
+  | 'starburst'
+  | 'romance'
+  | 'anchor'
+  | 'sphere'
+  | 'mountain'
+  | 'thread'
+  | 'anchorword';
 
 export type AdBlockerMode = 'auto' | 'manual';
 
