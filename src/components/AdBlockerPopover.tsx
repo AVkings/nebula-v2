@@ -67,7 +67,7 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
           >
             <div className="flex items-start justify-between gap-4 mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full flex items-center justify-center bg-white/[0.10] text-[#ffd60a] border border-white/10 shadow-sm shrink-0">
+                <div className="w-11 h-11 rounded-full flex items-center justify-center bg-white/[0.10] text-[#c084fc] border border-white/10 shadow-sm shrink-0">
                   {hasActiveAd ? (
                     <Shield className="w-5 h-5" />
                   ) : (
@@ -126,7 +126,7 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                 whileTap={{ scale: 0.97 }}
                 transition={CLOUD_SPRING}
                 onClick={() => onChangeMode('auto')}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
                   mode === 'auto'
                     ? 'bg-white/[0.10] border-white/20 shadow-sm'
                     : 'bg-white/[0.07] border-white/10 hover:bg-white/[0.12]'
@@ -138,7 +138,7 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                   </span>
                   <ShieldCheck
                     className={`w-4 h-4 shrink-0 ${
-                      mode === 'auto' ? 'text-[#ffd60a]' : 'text-[#b3b3b3]'
+                      mode === 'auto' ? 'text-[#c084fc]' : 'text-[#b3b3b3]'
                     }`}
                   />
                 </div>
@@ -153,7 +153,7 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                 whileTap={{ scale: 0.97 }}
                 transition={CLOUD_SPRING}
                 onClick={() => onChangeMode('manual')}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
                   mode === 'manual'
                     ? 'bg-white/[0.10] border-white/20 shadow-sm'
                     : 'bg-white/[0.07] border-white/10 hover:bg-white/[0.12]'
@@ -165,7 +165,7 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                   </span>
                   <Shield
                     className={`w-4 h-4 shrink-0 ${
-                      mode === 'manual' ? 'text-[#ffd60a]' : 'text-[#b3b3b3]'
+                      mode === 'manual' ? 'text-[#c084fc]' : 'text-[#b3b3b3]'
                     }`}
                   />
                 </div>
@@ -188,7 +188,7 @@ export const AdBlockerPopover: React.FC<AdBlockerPopoverProps> = ({
                     type="checkbox"
                     checked={muteWhileManualWaiting}
                     onChange={(e) => onToggleMuteManual(e.target.checked)}
-                    className="w-4 h-4 accent-[#ffd60a] rounded cursor-pointer"
+                    className="w-4 h-4 accent-[#c084fc] rounded cursor-pointer"
                   />
                   <span className="text-xs font-medium text-white">
                     Mute ad audio while waiting for Skip Ad

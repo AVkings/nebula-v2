@@ -45,6 +45,7 @@ Timing hierarchy: LRCLIB's **word-synced lyricsfile** (true per-word `start_ms`/
 - **Tetris Stack** — words drop in as coloured blocks and lock into a stack
 - **Orbit Sphere** — a steel ball / black hole with a gold accretion ring: the current word is printed curved onto its surface, the next word is printed on the lower surface and its marker dot rides the ring
 - **Mountain Thread** — a faceted ridge that breathes with the line, words strung on a gold thread along the peaks
+- **Live Code** — the lyric is typed as a running Python script: every sung word appends a line (`import lyrics as …`, `print("…")`, `await nebula.sing("…")`), a caret blinks on the next line, and the editor camera pans and tilts to keep the caret framed. Syntax colours, line numbers and a status bar, all solid colours
 - **Spawn Cam** — each line spawns at a seeded random corner and the camera *flies there from wherever it actually is* (persistent memory of the last spawn/camera position, across lines, songs and reloads — continuous travel, never a zoom-out/respawn reset); when the singing speeds up (sustained short words / beat drop) the palette flips to the yellow-screen black-and-white scheme with a slight shake
 
 Every theme shares a film-grain layer, floating dust motes, edge vignette, and a hairline showing progress through the current line — all solid colors and soft blur, never gradients. Hindi and other-language lyrics (Devanagari, Bengali, Tamil, Arabic, Hebrew, Korean, Japanese, Chinese, Thai…) are detected from the synced text and rendered with the correct `lang`/`dir` and script fonts.
@@ -68,6 +69,14 @@ Pick themes on the Queue & Lyrics page, in **Focus Mode**, or in the flip-card; 
 - The fullscreen lyric dialog is `aria-modal`, labelled and described, traps Tab, moves focus to Exit, restores focus on close, and marks the page behind as `inert`.
 - Clickable lyric lines are real buttons (keyboard + Enter), decorative prose/watermarks are `aria-hidden`, and targets are at least 32px.
 - `prefers-reduced-motion` disables word pops, page flips, dust drift, pulses and the ken-burns backdrop.
+
+## Android APK
+
+Nebula also ships as a native Android app (Capacitor WebView shell). The APK uses the same static build, so no server is needed on the phone.
+
+- Local: `npm run build && npx cap sync android`, then open `android/` in Android Studio, or run `cd android && ./gradlew assembleDebug`.
+- CI: `.github/workflows/android.yml` builds the web assets, syncs them into the Android project and uploads `app-debug.apk` as the **nebula-debug-apk** artifact on every push to `main`. Push a `v*` tag to attach the APK to a GitHub release.
+- App ID: `com.nebula.music` · App name: `Nebula` · Config: `capacitor.config.json`.
 
 ## Local Development
 

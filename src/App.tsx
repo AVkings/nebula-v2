@@ -35,7 +35,7 @@ import type {
 import { CloudPlayerDock } from './components/CloudPlayerDock';
 import { NebulaBackdrop } from './components/NebulaBackdrop';
 import { LyricsStage, LyricThemePicker, LyricSyncControl } from './components/LyricsStage';
-import { LYRIC_THEMES, loadLyricTheme, saveLyricTheme } from './lyrics/lyricThemes';
+import { LYRIC_THEMES } from './lyrics/lyricThemes';
 import { parseLyricsResult } from './lyrics/lyrics';
 import { MusicFlipCardModal } from './components/MusicFlipCardModal';
 import { SearchCloudModal } from './components/SearchCloudModal';
@@ -84,6 +84,7 @@ import {
 import { resolveTimeAroma } from './utils/timeAroma';
 import {
   appendListeningHistory,
+  clampLyricOffset,
   clearCustomBackgroundBlob,
   clearListeningHistory,
   loadAccountProfile,
@@ -265,34 +266,26 @@ export default function App() {
   const [adShieldOpen, setAdShieldOpen] = useState(false);
   const [atmosphereOpen, setAtmosphereOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [lyricTheme, setLyricThemeState] = useState<LyricThemeId>(() =>
-    loadLyricTheme(),
-  );
+  // Lyric look, sync offset and panel state live in the one preferences
+  // document now, so they survive reloads and app updates together.
+  const lyricTheme = preferences.lyricTheme;
   const handleChangeLyricTheme = useCallback((theme: LyricThemeId) => {
-    setLyricThemeState(theme);
-    saveLyricTheme(theme);
+    setPreferences((prev) => ({ ...prev, lyricTheme: theme }));
   }, []);
-  const [lyricOffsetMs, setLyricOffsetMsState] = useState<number>(() => {
-    try {
-      const raw = window.localStorage.getItem('nebula_lyric_offset_v1');
-      const parsed = raw ? Number(raw) : 0;
-      return Number.isFinite(parsed)
-        ? Math.max(-3000, Math.min(3000, parsed))
-        : 0;
-    } catch {
-      return 0;
-    }
-  });
+  const lyricOffsetMs = preferences.lyricOffsetMs;
   const handleChangeLyricOffset = useCallback((ms: number) => {
-    const clamped = Math.max(-3000, Math.min(3000, Math.round(ms)));
-    setLyricOffsetMsState(clamped);
-    try {
-      window.localStorage.setItem('nebula_lyric_offset_v1', String(clamped));
-    } catch {
-      // Ignore storage errors
-    }
+    setPreferences((prev) => ({ ...prev, lyricOffsetMs: clampLyricOffset(ms) }));
   }, []);
-  const [libraryOpen, setLibraryOpen] = useState(true);
+  const libraryOpen = preferences.libraryOpen;
+  const setLibraryOpen = useCallback(
+    (value: boolean | ((open: boolean) => boolean)) => {
+      setPreferences((prev) => ({
+        ...prev,
+        libraryOpen: typeof value === 'function' ? value(prev.libraryOpen) : value,
+      }));
+    },
+    [],
+  );
   const [focusMode, setFocusMode] = useState(false);
   const focusDialogRef = useRef<HTMLDivElement | null>(null);
   const focusExitRef = useRef<HTMLButtonElement | null>(null);
@@ -423,6 +416,35 @@ export default function App() {
     progressMs,
     durationMs,
   };
+
+  // Restore the saved volume once, then keep the preference in sync with the
+  // player so the next visit starts where the last one ended.
+  const volumeRestoredRef = useRef(false);
+  useEffect(() => {
+    if (volumeRestoredRef.current) return;
+    volumeRestoredRef.current = true;
+    setVolume(preferences.volume);
+    // Only on mount: later volume changes are written, not read back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    setPreferences((prev) =>
+      Math.abs(prev.volume - volume) < 0.01 ? prev : { ...prev, volume },
+    );
+  }, [volume]);
+
+  // Auto-rotate lyric themes while a song plays (new: R key or the toggle).
+  useEffect(() => {
+    if (!preferences.autoCycleLyrics) return;
+    const timer = window.setInterval(() => {
+      setPreferences((prev) => {
+        const idx = LYRIC_THEMES.findIndex((t) => t.id === prev.lyricTheme);
+        const next = LYRIC_THEMES[(idx + 1) % LYRIC_THEMES.length];
+        return { ...prev, lyricTheme: next.id };
+      });
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [preferences.autoCycleLyrics]);
 
   pauseForSleepRef.current = () => {
     setSleepTimer('off');
@@ -1395,6 +1417,17 @@ export default function App() {
       } else if (lower === 'k' || (e.shiftKey && e.key === 'ArrowRight')) {
         e.preventDefault();
         handleSkipNext();
+      } else if (lower === 'r') {
+        e.preventDefault();
+        setPreferences((prev) => {
+          const next = !prev.autoCycleLyrics;
+          showToast(
+            next
+              ? 'Theme auto-rotate on — a new lyric look every 15s'
+              : 'Theme auto-rotate off',
+          );
+          return { ...prev, autoCycleLyrics: next };
+        });
       } else if (lower === 't') {
         e.preventDefault();
         const idx = LYRIC_THEMES.findIndex((t) => t.id === lyricTheme);
@@ -1986,7 +2019,7 @@ export default function App() {
 
   const spotifyLogo = (
     <span className="flex items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ffd60a] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#c084fc] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
         <Orbit className="h-5 w-5 text-white" />
       </span>
       <span className="font-display text-xl font-bold tracking-tight text-white">
@@ -2044,7 +2077,7 @@ export default function App() {
     return `${m}:${String(s).padStart(2, '0')}`;
   };
   const fsControlBtn =
-    'inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition-colors hover:bg-white/[0.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]';
+    'inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition-colors hover:bg-white/[0.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc]';
 
   // Keep the screen awake while fullscreen lyrics are playing (Android love).
   useEffect(() => {
@@ -2182,7 +2215,7 @@ export default function App() {
               onClick={() => navigateTo({ page: 'home' })}
               aria-label="Nebula home"
               title="Nebula home"
-              className="mb-3 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+              className="mb-3 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#c084fc] shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-[#c084fc]"
             >
               <Orbit className="h-6 w-6 text-white" />
             </button>
@@ -2207,7 +2240,7 @@ export default function App() {
                         navigateTo(item.route);
                       }
                     }}
-                    className={`relative flex w-16 cursor-pointer flex-col items-center gap-1 rounded-2xl px-2 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                    className={`relative flex w-16 cursor-pointer flex-col items-center gap-1 rounded-2xl px-2 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
                       active
                         ? 'bg-white/[0.09] text-white'
                         : 'text-[#a7a7a7] hover:bg-white/[0.05] hover:text-white'
@@ -2216,7 +2249,7 @@ export default function App() {
                     {active && (
                       <span
                         aria-hidden="true"
-                        className="absolute top-1/2 -left-0 h-6 w-1 -translate-y-1/2 rounded-full bg-[#ffd60a]"
+                        className="absolute top-1/2 -left-0 h-6 w-1 -translate-y-1/2 rounded-full bg-[#c084fc]"
                       />
                     )}
                     {item.icon}
@@ -2239,7 +2272,7 @@ export default function App() {
               aria-label="Ambience and sound settings"
               title="Ambience & sound"
               onClick={() => setAtmosphereOpen(true)}
-              className="flex w-16 cursor-pointer flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[#a7a7a7] transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+              className="flex w-16 cursor-pointer flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[#a7a7a7] transition-colors hover:bg-white/[0.05] hover:text-white focus-visible:outline-2 focus-visible:outline-[#c084fc]"
             >
               <Sliders className="h-6 w-6" />
               <span className="text-[10px] leading-none font-bold">Ambience</span>
@@ -2253,7 +2286,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateTo({ page: 'library' })}
-                  className="flex cursor-pointer items-center gap-3 text-base font-bold text-white transition-colors hover:text-[#ffd60a]"
+                  className="flex cursor-pointer items-center gap-3 text-base font-bold text-white transition-colors hover:text-[#c084fc]"
                 >
                   <Library className="h-6 w-6" />
                   <span>Your Library</span>
@@ -2263,7 +2296,7 @@ export default function App() {
                   title="Create or import playlist"
                   aria-label="Create or import playlist"
                   onClick={() => navigateTo({ page: 'library' })}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#b3b3b3] transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#b3b3b3] transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                 >
                   <Plus className="h-5 w-5" />
                 </button>
@@ -2278,9 +2311,9 @@ export default function App() {
                       type="button"
                       onClick={() => setSidebarFilter(chip.id)}
                       aria-pressed={active}
-                      className={`cursor-pointer rounded-full px-3 py-1.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                      className={`cursor-pointer rounded-full px-3 py-1.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
                         active
-                          ? 'bg-[#ffd60a] text-black'
+                          ? 'bg-[#c084fc] text-black'
                           : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
                       }`}
                     >
@@ -2294,7 +2327,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigateTo({ page: 'library' })}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                 >
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2f5cff] text-white">
                     <Heart className="h-5 w-5 fill-current" />
@@ -2325,7 +2358,7 @@ export default function App() {
                           source: entry.source,
                         })
                       }
-                      className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                      className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
                         selected ? 'bg-white/[0.09]' : 'hover:bg-white/[0.07]'
                       }`}
                     >
@@ -2348,11 +2381,11 @@ export default function App() {
                       <span className="min-w-0 flex-1">
                         <span
                           className={`flex items-center gap-1.5 truncate text-base font-medium ${
-                            selected ? 'text-[#ffd60a]' : 'text-white'
+                            selected ? 'text-[#c084fc]' : 'text-white'
                           }`}
                         >
                           {pinned && (
-                            <Pin className="h-3.5 w-3.5 shrink-0 fill-[#ffd60a] text-[#ffd60a]" />
+                            <Pin className="h-3.5 w-3.5 shrink-0 fill-[#c084fc] text-[#c084fc]" />
                           )}
                           <span className="truncate">{entry.title}</span>
                         </span>
@@ -2384,7 +2417,7 @@ export default function App() {
                   type="button"
                   onClick={() => navigateTo({ page: 'home' })}
                   aria-label="Nebula home"
-                  className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  className="cursor-pointer focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                 >
                   {spotifyLogo}
                 </button>
@@ -2425,7 +2458,7 @@ export default function App() {
                       aria-current={active ? 'page' : undefined}
                       className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-bold whitespace-nowrap transition-colors ${
                         active
-                          ? 'bg-[#ffd60a] text-black'
+                          ? 'bg-[#c084fc] text-black'
                           : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
                       }`}
                     >
@@ -2445,7 +2478,7 @@ export default function App() {
                     aria-label="Go back"
                     disabled={!canGoBack}
                     onClick={() => canGoBack && setNavIndex((i) => i - 1)}
-                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white backdrop-blur-md transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:text-[#727272] disabled:opacity-60 disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white backdrop-blur-md transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:text-[#727272] disabled:opacity-60 disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -2454,7 +2487,7 @@ export default function App() {
                     aria-label="Go forward"
                     disabled={!canGoForward}
                     onClick={() => canGoForward && setNavIndex((i) => i + 1)}
-                    className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white backdrop-blur-md transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:text-[#727272] disabled:opacity-60 disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-[#ffd60a] sm:inline-flex"
+                    className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white backdrop-blur-md transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:text-[#727272] disabled:opacity-60 disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-[#c084fc] sm:inline-flex"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -2508,18 +2541,18 @@ export default function App() {
                     type="button"
                     onClick={() => setAdShieldOpen(true)}
                     title="Ad-Shield settings — no ads, ever"
-                    className="relative inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-sm font-bold text-white backdrop-blur-md transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                    className="relative inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-sm font-bold text-white backdrop-blur-md transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                   >
                     {hasActiveAd ? (
-                      <Shield className="h-4 w-4 text-[#ffd60a]" />
+                      <Shield className="h-4 w-4 text-[#c084fc]" />
                     ) : (
-                      <ShieldCheck className="h-4 w-4 text-[#ffd60a]" />
+                      <ShieldCheck className="h-4 w-4 text-[#c084fc]" />
                     )}
                     <span className="hidden lg:inline">
                       Ad-Shield · {preferences.adBlockerMode === 'auto' ? 'Auto' : 'Manual'}
                     </span>
                     {hasActiveAd && (
-                      <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-[#ffd60a]" />
+                      <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-[#c084fc]" />
                     )}
                   </button>
 
@@ -2528,7 +2561,7 @@ export default function App() {
                     aria-label="Ambience and sound settings"
                     title="Ambience & sound"
                     onClick={() => setAtmosphereOpen(true)}
-                    className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-[#b3b3b3] backdrop-blur-md transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                    className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-[#b3b3b3] backdrop-blur-md transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                   >
                     <Sliders className="h-4.5 w-4.5" />
                   </button>
@@ -2859,7 +2892,8 @@ export default function App() {
                   to search, <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">Space</kbd>{' '}
                   to play/pause, <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">J</kbd>/
                   <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">K</kbd> to skip,{' '}
-                  <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">T</kbd> for lyric themes.
+                  <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">T</kbd> for lyric themes,{' '}
+                  <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[#d6d0e4]">R</kbd> to auto-rotate them.
                 </footer>
               </div>
             </main>
@@ -3011,7 +3045,7 @@ export default function App() {
                   type="button"
                   aria-label="Show lyric controls"
                   onClick={showFocusChrome}
-                  className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-30 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-70 backdrop-blur-md transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-4 z-30 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-70 backdrop-blur-md transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                 >
                   <Sliders className="h-5 w-5" />
                 </button>
@@ -3027,7 +3061,7 @@ export default function App() {
               >
                 <div className="flex items-center justify-between px-4 py-3.5 sm:px-6">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold tracking-[0.2em] text-[#ffd60a] uppercase">
+                  <div className="text-[11px] font-bold tracking-[0.2em] text-[#c084fc] uppercase">
                     Lyrics · fullscreen
                   </div>
                   <h2
@@ -3044,7 +3078,7 @@ export default function App() {
                   aria-label="Exit fullscreen lyrics"
                   aria-keyshortcuts="Escape"
                   onClick={() => setFocusMode(false)}
-                  className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+                  className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc]"
                 >
                   <X className="h-4 w-4" />
                   <span className="hidden sm:inline">Exit</span>
@@ -3103,7 +3137,7 @@ export default function App() {
                     aria-pressed={shuffle}
                     aria-label={shuffle ? 'Shuffle on' : 'Shuffle off'}
                     onClick={handleToggleShuffle}
-                    className={`${fsControlBtn} ${shuffle ? 'border-[#ffd60a] text-[#ffd60a]' : ''}`}
+                    className={`${fsControlBtn} ${shuffle ? 'border-[#c084fc] text-[#c084fc]' : ''}`}
                   >
                     <Shuffle className="h-4.5 w-4.5" />
                   </button>
@@ -3119,7 +3153,7 @@ export default function App() {
                     type="button"
                     aria-label={isPlaying ? 'Pause' : 'Play'}
                     onClick={() => void togglePlay()}
-                    className="inline-flex h-13 w-13 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+                    className="inline-flex h-13 w-13 cursor-pointer items-center justify-center rounded-full bg-[#c084fc] text-black shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc]"
                   >
                     {isPlaying ? (
                       <Pause className="h-5 w-5 fill-current" />
@@ -3140,7 +3174,7 @@ export default function App() {
                     aria-pressed={repeatMode !== 'off'}
                     aria-label={`Repeat ${repeatMode}`}
                     onClick={handleCycleRepeat}
-                    className={`${fsControlBtn} ${repeatMode !== 'off' ? 'border-[#ffd60a] text-[#ffd60a]' : ''}`}
+                    className={`${fsControlBtn} ${repeatMode !== 'off' ? 'border-[#c084fc] text-[#c084fc]' : ''}`}
                   >
                     {repeatMode === 'one' ? <Repeat1 className="h-4.5 w-4.5" /> : <Repeat className="h-4.5 w-4.5" />}
                   </button>
@@ -3149,7 +3183,7 @@ export default function App() {
                     aria-pressed={currentTrack ? likedIds.has(currentTrack.id) : false}
                     aria-label={currentTrack && likedIds.has(currentTrack.id) ? 'Unlike this track' : 'Like this track'}
                     onClick={() => handleToggleLike(currentTrack)}
-                    className={`${fsControlBtn} ${currentTrack && likedIds.has(currentTrack.id) ? 'border-[#ffd60a] text-[#ffd60a]' : ''}`}
+                    className={`${fsControlBtn} ${currentTrack && likedIds.has(currentTrack.id) ? 'border-[#c084fc] text-[#c084fc]' : ''}`}
                   >
                     <Heart className={`h-4.5 w-4.5 ${currentTrack && likedIds.has(currentTrack.id) ? 'fill-current' : ''}`} />
                   </button>

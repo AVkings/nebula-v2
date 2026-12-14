@@ -140,7 +140,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
                 onClick={() => setScope(item.id)}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
                   scope === item.id
-                    ? 'bg-[#ffd60a] text-black'
+                    ? 'bg-[#c084fc] text-black'
                     : 'text-[#b3b3b3] hover:text-white'
                 }`}
               >
@@ -204,7 +204,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
                         className="w-11 h-11 object-cover cloud-blob-inner shrink-0 border border-white/10"
                       />
                     ) : (
-                      <div className="w-11 h-11 bg-white/[0.10] text-[#ffd60a] flex items-center justify-center cloud-blob-inner shrink-0">
+                      <div className="w-11 h-11 bg-white/[0.10] text-[#c084fc] flex items-center justify-center cloud-blob-inner shrink-0">
                         <Music className="w-5 h-5" />
                       </div>
                     )}
@@ -219,7 +219,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
                             <span className="mx-1.5" aria-hidden="true">
                               ·
                             </span>
-                            <span className="text-[#ffd60a] font-medium">
+                            <span className="text-[#c084fc] font-medium">
                               {cleanSourceTag(track.sourceTag)}
                             </span>
                           </>
@@ -231,7 +231,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
                     <span className="text-xs font-mono-tabular text-[#b3b3b3]">
                       {formatDuration(track.durationMs)}
                     </span>
-                    <span className="w-8 h-8 flex items-center justify-center bg-white/[0.10] text-[#ffd60a] cloud-blob-orb">
+                    <span className="w-8 h-8 flex items-center justify-center bg-white/[0.10] text-[#c084fc] cloud-blob-orb">
                       <Play className="w-3.5 h-3.5 fill-current" />
                     </span>
                   </div>
@@ -265,7 +265,7 @@ export const SearchCloudModal: React.FC<SearchCloudModalProps> = ({
             </CloudButton>
           </div>
           {importStatus && (
-            <div className="text-xs text-[#ffd60a] bg-white/[0.10] px-4 py-3 border border-white/10 cloud-blob-inner">
+            <div className="text-xs text-[#c084fc] bg-white/[0.10] px-4 py-3 border border-white/10 cloud-blob-inner">
               {importStatus}
             </div>
           )}

@@ -129,7 +129,7 @@ export const ArtistDetailPage: React.FC<ArtistDetailPageProps> = ({
               onPlayAll(topTracks, false);
             }
           }}
-          className="inline-flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-lg transition-colors hover:bg-[#ffe14d] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+          className="inline-flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#c084fc] text-black shadow-lg transition-colors hover:bg-[#d8b4fe] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc]"
         >
           {currentInList && isPlaying ? (
             <Pause className="h-6 w-6 fill-current" />

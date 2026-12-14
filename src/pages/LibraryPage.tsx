@@ -162,7 +162,7 @@ const CollectionArtwork: React.FC<{
   }
   return (
     <div
-      className={`${sizeClass} rounded-2xl bg-[#26262b] text-[#ffd60a] flex items-center justify-center border border-white/10 shrink-0`}
+      className={`${sizeClass} rounded-2xl bg-[#26262b] text-[#c084fc] flex items-center justify-center border border-white/10 shrink-0`}
     >
       {item.kind === 'custom' ? (
         <Cloud className="w-6 h-6" />
@@ -590,7 +590,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
           )}
         </AnimatePresence>
 
-        {feedback && <p className="text-xs text-[#ffd60a]">{feedback}</p>}
+        {feedback && <p className="text-xs text-[#c084fc]">{feedback}</p>}
 
         {/* Interactive Filter Tabs + Search + Sort + Grid/List Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
@@ -610,7 +610,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                     <motion.span
                       layoutId="nimbus-library-tab-pill"
                       transition={CLOUD_SPRING}
-                      className="absolute inset-0 rounded-xl bg-[#ffd60a] shadow-sm"
+                      className="absolute inset-0 rounded-xl bg-[#c084fc] shadow-sm"
                     />
                   )}
                   <span className="relative z-10 flex items-center gap-1.5">
@@ -643,7 +643,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                   onClick={cycleSortMode}
                   title="Change sort order"
                 >
-                  <ArrowUpDown className="w-3.5 h-3.5 text-[#ffd60a]" />
+                  <ArrowUpDown className="w-3.5 h-3.5 text-[#c084fc]" />
                   <span>{sortLabel}</span>
                 </CloudButton>
 
@@ -656,7 +656,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                       title="Grid view"
                       className={`p-1.5 rounded-full cursor-pointer transition-colors ${
                         viewMode === 'grid'
-                          ? 'bg-[#ffd60a] text-black'
+                          ? 'bg-[#c084fc] text-black'
                           : 'text-[#b3b3b3] hover:text-white'
                       }`}
                     >
@@ -669,7 +669,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                       title="Compact list view"
                       className={`p-1.5 rounded-full cursor-pointer transition-colors ${
                         viewMode === 'list'
-                          ? 'bg-[#ffd60a] text-black'
+                          ? 'bg-[#c084fc] text-black'
                           : 'text-[#b3b3b3] hover:text-white'
                       }`}
                     >
@@ -728,7 +728,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                         e.stopPropagation();
                         onPlayAllTracks(likedTracks, false);
                       }}
-                      className="w-12 h-12 rounded-full bg-[#ffd60a] text-black flex items-center justify-center shadow-lg cursor-pointer shrink-0"
+                      className="w-12 h-12 rounded-full bg-[#c084fc] text-black flex items-center justify-center shadow-lg cursor-pointer shrink-0"
                     >
                       <Play className="w-5 h-5 fill-current ml-0.5" />
                     </motion.button>
@@ -874,7 +874,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                         className="flex items-center justify-between gap-3 p-2.5 rounded-2xl hover:bg-white/[0.07] cursor-pointer transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-11 h-11 rounded-xl bg-[#ffd60a] text-black flex items-center justify-center shrink-0">
+                          <div className="w-11 h-11 rounded-xl bg-[#c084fc] text-black flex items-center justify-center shrink-0">
                             <Heart className="w-5 h-5 fill-current" />
                           </div>
                           <div className="min-w-0">
@@ -932,7 +932,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                                 />
                                 <button
                                   type="submit"
-                                  className="p-1 rounded-2xl bg-[#ffd60a] text-black cursor-pointer"
+                                  className="p-1 rounded-2xl bg-[#c084fc] text-black cursor-pointer"
                                 >
                                   <Check className="w-3.5 h-3.5" />
                                 </button>
@@ -1017,7 +1017,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                               aria-label={`Play ${item.title}`}
                               onClick={(e) => handlePlayItem(e, item)}
                             >
-                              <Play className="w-3.5 h-3.5 fill-current ml-0.5 text-[#ffd60a]" />
+                              <Play className="w-3.5 h-3.5 fill-current ml-0.5 text-[#c084fc]" />
                             </CloudButton>
                           )}
                         </div>
@@ -1039,7 +1039,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setTab('artists')}
-                  className="text-xs font-semibold text-[#ffd60a] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#c084fc] hover:underline cursor-pointer"
                 >
                   See all
                 </button>
@@ -1061,7 +1061,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                         className="w-20 h-20 rounded-full object-cover border-2 border-white/10 shadow-sm"
                       />
                     ) : (
-                      <div className="w-20 h-20 rounded-full bg-[#26262b] text-[#ffd60a] flex items-center justify-center font-display text-xl font-bold border-2 border-white/10 shadow-sm">
+                      <div className="w-20 h-20 rounded-full bg-[#26262b] text-[#c084fc] flex items-center justify-center font-display text-xl font-bold border-2 border-white/10 shadow-sm">
                         {artist.name[0]?.toUpperCase() || 'A'}
                       </div>
                     )}
@@ -1108,7 +1108,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                       className="w-24 h-24 rounded-full object-cover border-2 border-white/10 shadow-md"
                     />
                   ) : (
-                    <div className="w-24 h-24 rounded-full bg-[#26262b] text-[#ffd60a] flex items-center justify-center font-display text-2xl font-bold border-2 border-white/10 shadow-md">
+                    <div className="w-24 h-24 rounded-full bg-[#26262b] text-[#c084fc] flex items-center justify-center font-display text-2xl font-bold border-2 border-white/10 shadow-md">
                       {artist.name[0]?.toUpperCase() || 'A'}
                     </div>
                   )}
@@ -1132,11 +1132,11 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
         <div className="space-y-4">
           <CloudCard shape="cloud" className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-[#ffd60a] text-black flex items-center justify-center shadow-md shrink-0">
+              <div className="w-16 h-16 rounded-2xl bg-[#c084fc] text-black flex items-center justify-center shadow-md shrink-0">
                 <Heart className="w-8 h-8 fill-current" />
               </div>
               <div>
-                <div className="text-xs font-semibold text-[#ffd60a]">Playlist</div>
+                <div className="text-xs font-semibold text-[#c084fc]">Playlist</div>
                 <h2 className="font-display text-2xl font-bold text-white">
                   Liked Songs
                 </h2>
@@ -1160,7 +1160,7 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
                   variant="soft"
                   onClick={() => onPlayAllTracks(filteredLikedTracks, true)}
                 >
-                  <Shuffle className="w-4 h-4 text-[#ffd60a]" />
+                  <Shuffle className="w-4 h-4 text-[#c084fc]" />
                   <span>Shuffle</span>
                 </CloudButton>
               </div>
@@ -1196,11 +1196,11 @@ export const LibraryPage: React.FC<LibraryPageProps> = ({
         <div className="space-y-4">
           <CloudCard shape="cloud" className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-[#26262b] text-[#ffd60a] flex items-center justify-center shadow-sm border border-white/10 shrink-0">
+              <div className="w-16 h-16 rounded-2xl bg-[#26262b] text-[#c084fc] flex items-center justify-center shadow-sm border border-white/10 shrink-0">
                 <History className="w-8 h-8" />
               </div>
               <div>
-                <div className="text-xs font-semibold text-[#ffd60a]">History</div>
+                <div className="text-xs font-semibold text-[#c084fc]">History</div>
                 <h2 className="font-display text-2xl font-bold text-white">
                   Recently Played
                 </h2>
@@ -1305,7 +1305,7 @@ const CollectionCard: React.FC<CollectionCardProps> = ({
               onClick={onPlay}
               className="absolute inset-0 rounded-2xl bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-full bg-white/[0.07] text-[#ffd60a] flex items-center justify-center shadow-md">
+              <span className="w-8 h-8 rounded-full bg-white/[0.07] text-[#c084fc] flex items-center justify-center shadow-md">
                 <Play className="w-4 h-4 fill-current ml-0.5" />
               </span>
             </button>
@@ -1330,7 +1330,7 @@ const CollectionCard: React.FC<CollectionCardProps> = ({
               />
               <button
                 type="submit"
-                className="p-1 rounded-2xl bg-[#ffd60a] text-black cursor-pointer shrink-0"
+                className="p-1 rounded-2xl bg-[#c084fc] text-black cursor-pointer shrink-0"
               >
                 <Check className="w-3 h-3" />
               </button>

@@ -192,7 +192,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
             {/* Header row */}
             <div className="flex items-center justify-between gap-3 mb-4">
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#ffd60a]">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#c084fc]">
                   {publicPlaybackLabel(playbackSourceLabel)}
                 </div>
                 <div className="text-xs text-[#b3b3b3] truncate">
@@ -286,14 +286,14 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#ffd60a]">
+                    <div className="w-full h-full flex items-center justify-center text-[#c084fc]">
                       <Music className="w-20 h-20" />
                     </div>
                   )}
 
                   {/* Subtle floating flip cue */}
                   <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white/[0.07] backdrop-blur-md border border-white/10 text-[11px] font-semibold text-white shadow-sm flex items-center gap-1.5 whitespace-nowrap">
-                    <RotateCw className="w-3 h-3 text-[#ffd60a]" />
+                    <RotateCw className="w-3 h-3 text-[#c084fc]" />
                     <span>Click cover to flip for lyrics</span>
                   </div>
                 </div>
@@ -304,7 +304,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                   className="absolute inset-0 backface-hidden rounded-[36px] border-2 border-white/10 bg-[#171717] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.45)] p-5 flex flex-col"
                 >
                   <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#ffd60a]">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#c084fc]">
                       <Mic2 className="w-3.5 h-3.5" />
                       <span>
                         {syncedLines.length > 0 ? 'Synced Lyrics' : 'Lyrics'}
@@ -322,11 +322,11 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                             setCopiedLyrics(true);
                             window.setTimeout(() => setCopiedLyrics(false), 1800);
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-[#ffd60a] cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-[#c084fc] cursor-pointer transition-colors"
                           title="Copy lyrics to clipboard"
                         >
                           {copiedLyrics ? (
-                            <Check className="w-3 h-3 text-[#ffd60a]" />
+                            <Check className="w-3 h-3 text-[#c084fc]" />
                           ) : (
                             <Copy className="w-3 h-3" />
                           )}
@@ -379,7 +379,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                           onSelectArtist(artistName, track.artistIds?.[i]);
                           onClose();
                         }}
-                        className="hover:text-[#ffd60a] hover:underline cursor-pointer truncate font-medium"
+                        className="hover:text-[#c084fc] hover:underline cursor-pointer truncate font-medium"
                       >
                         {artistName}
                       </button>
@@ -404,7 +404,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                 >
                   <Heart
                     className={`w-4 h-4 ${
-                      isLiked ? 'fill-[#ffd60a] text-[#ffd60a]' : 'text-[#b3b3b3]'
+                      isLiked ? 'fill-[#c084fc] text-[#c084fc]' : 'text-[#b3b3b3]'
                     }`}
                   />
                 </motion.span>
@@ -416,7 +416,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
               <div className="relative h-4 flex items-center">
                 <div className="w-full h-2 bg-white/[0.10] rounded-full overflow-hidden border border-white/10">
                   <div
-                    className="h-full bg-[#ffd60a] rounded-full transition-all duration-150"
+                    className="h-full bg-[#c084fc] rounded-full transition-all duration-150"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -508,7 +508,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                     onClick={() => onChangePlaybackRate(opt.rate)}
                     className={`px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       playbackRate === opt.rate
-                        ? 'bg-[#ffd60a] text-black'
+                        ? 'bg-[#c084fc] text-black'
                         : 'text-[#b3b3b3] hover:text-white'
                     }`}
                   >
@@ -548,7 +548,7 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                   }}
                 >
                   {copied ? (
-                    <Check className="w-3.5 h-3.5 text-[#ffd60a]" />
+                    <Check className="w-3.5 h-3.5 text-[#c084fc]" />
                   ) : (
                     <Share2 className="w-3.5 h-3.5" />
                   )}
@@ -567,8 +567,8 @@ export const MusicFlipCardModal: React.FC<MusicFlipCardModalProps> = ({
                       }}
                       className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer ${
                         sleepTimer === opt.id
-                          ? 'bg-[#ffd60a] text-black'
-                          : 'bg-white/[0.07] text-[#ffd60a] hover:bg-white/[0.10]'
+                          ? 'bg-[#c084fc] text-black'
+                          : 'bg-white/[0.07] text-[#c084fc] hover:bg-white/[0.10]'
                       }`}
                     >
                       {opt.label}

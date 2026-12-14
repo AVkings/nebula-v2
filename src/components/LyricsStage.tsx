@@ -50,13 +50,13 @@ const BG: Record<LyricThemeId, React.CSSProperties> = {
   book: { background: '#dfe8f5', color: '#26364d', fontFamily: "'Playfair Display', serif" },
   condensed: { background: '#cfe0ff', color: '#0b0f2e', fontFamily: "'Playfair Display', serif" },
   echo: { background: '#eef2fb', color: '#1c2030', fontWeight: 400 },
-  beam: { background: 'radial-gradient(circle at 50% 40%, #1b2fb0, #070b45 75%)', color: '#d8f7c0' },
-  glow: { background: 'radial-gradient(ellipse at 50% 100%, #4a1c55, #07060a 65%)', color: '#f4f2ff' },
-  nebula: { background: 'radial-gradient(circle at 25% 20%, #9b4dff99, transparent 40%), radial-gradient(circle at 80% 60%, #6a2bd999, transparent 45%), #1c0b52', color: '#c9c2ff' },
-  sunset: { background: 'radial-gradient(circle at 15% 15%, #ffa033, transparent 45%), radial-gradient(circle at 85% 90%, #2946e6, transparent 55%), #ee3f7d', color: '#fff' },
+  beam: { background: '#101a63', color: '#d8f7c0' },
+  glow: { background: '#1a0f1c', color: '#f4f2ff' },
+  nebula: { background: '#1c0b52', color: '#c9c2ff' },
+  sunset: { background: '#ee3f7d', color: '#fff' },
   retro: { background: '#f284a2', color: '#faebcd', fontFamily: "'Abril Fatface', serif" },
   street: { background: '#121011', color: '#ff2424', fontFamily: "'Anton', sans-serif" },
-  map: { background: 'radial-gradient(circle, #0b4a47, #041b1c 80%)', color: '#7fd1bb' },
+  map: { background: '#07302f', color: '#7fd1bb' },
   rocket: { background: '#0b0d22', color: '#fff' },
   lowpoly: { background: '#1c2f52', color: '#fff' },
   paper: { background: '#e8ddc4', color: '#222' },
@@ -67,7 +67,8 @@ const BG: Record<LyricThemeId, React.CSSProperties> = {
   mountain: { background: '#10203d', color: '#fff' },
   thread: { background: '#160b2e', color: '#fff' },
   anchorword: { background: '#101418', color: '#d8ff3e' },
-  soft: { background: 'radial-gradient(ellipse at center, #f4f4ff 40%, #aeb4ee)', color: '#1a1c70' },
+  code: { background: '#0b0e14', color: '#d6dae2', fontFamily: "ui-monospace,'SFMono-Regular',Menlo,monospace" },
+  soft: { background: '#e6e8ff', color: '#1a1c70' },
 };
 
 const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: string; now: number; line: number; scale: number; latin: boolean }> = ({ line, id, text, prev, next, now, scale, latin }) => {
@@ -118,10 +119,9 @@ const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: stri
     </>, { background: '#121011', color: '#fff', fontFamily: latin ? "'Anton', sans-serif" : undefined, fontWeight: 400 });
   }
   if (id === 'map') {
-    const road = 'repeating-linear-gradient(90deg,transparent 0 70px,#b4c964 70px 73px,transparent 73px 80px)';
     return wrap(<>
       {line % 2 === 1 ? (
-        <span aria-hidden="true" className="map-drift absolute -inset-[40%]" style={{ background: `${road}, ${road.replace('90deg', '0deg')}, #1c2422` }} />
+        <span aria-hidden="true" className="map-drift absolute -inset-[40%] bg-[#16302c]" />
       ) : (
         ['top-[14%] left-[8%]', 'top-[20%] right-[10%]', 'bottom-[12%] left-[20%]'].map((pos) => <span key={pos} aria-hidden="true" className={`map-drift absolute ${pos} text-white/70`} style={{ fontSize: size(11) }}>☁</span>)
       )}
@@ -129,7 +129,7 @@ const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: stri
         <p className="font-extralight" style={{ fontSize: size(6) }}>{words.slice(0, i).join(' ')}</p>
         <p key={i} className="vibe-pop" style={{ fontSize: size(15), color: i % 2 ? '#fff' : '#48b597' }}>{word}</p>
       </div>
-    </>, { background: 'radial-gradient(circle, #0b4a47, #041b1c 80%)', color: '#7fd1bb' });
+    </>, { background: '#07302f', color: '#7fd1bb' });
   }
   if (id === 'thread') {
     // The thread takes a new shape on every word, and the line is written along it.
@@ -152,7 +152,7 @@ const Stage: React.FC<{ id: LyricThemeId; text: string; prev: string; next: stri
     {side(words[i - 1], '-4cqw')}
     <p key={i} className="vibe-rise relative my-[1cqh]" style={{ fontSize: size(12) }}>
       <span className="inline-block px-[0.15em]" style={id === 'nebula' ? { background: '#7c6cf0', color: '#fff' } : undefined}>{word}</span>
-      {id === 'beam' && <span aria-hidden="true" className="absolute top-full left-1/2 h-[34cqh] w-[80%] -translate-x-1/2 opacity-90 blur-sm" style={{ background: 'repeating-linear-gradient(90deg,#d6ff6a 0 8%,transparent 8% 16%)', maskImage: 'linear-gradient(#000,transparent)' }} />}
+      {id === 'beam' && <span aria-hidden="true" className="absolute top-full left-1/2 h-[34cqh] w-[80%] -translate-x-1/2 bg-[#d6ff6a] opacity-10 blur-sm" />}
     </p>
     {side(words[i + 1], '4cqw')}
   </>);
@@ -219,7 +219,7 @@ export const LyricsStage: React.FC<LyricsStageProps> = ({ syncedLines, plainLyri
 export const LyricThemePicker: React.FC<{ value: LyricThemeId; onChange: (theme: LyricThemeId) => void }> = ({ value, onChange }) => (
   <div className="grid max-h-[40vh] w-full grid-cols-2 gap-2 overflow-y-auto p-1 sm:grid-cols-5" role="group" aria-label="Lyrics style. Press T to cycle.">
     {LYRIC_THEMES.map((t) => (
-      <button key={t.id} type="button" aria-pressed={t.id === value} onClick={() => onChange(t.id)} className={`cursor-pointer overflow-hidden rounded-xl text-left ring-2 transition ${t.id === value ? 'ring-[#ffd60a]' : 'ring-transparent hover:ring-white/40'}`}>
+      <button key={t.id} type="button" aria-pressed={t.id === value} onClick={() => onChange(t.id)} className={`cursor-pointer overflow-hidden rounded-xl text-left ring-2 transition ${t.id === value ? 'ring-[#c084fc]' : 'ring-transparent hover:ring-white/40'}`}>
         <span aria-hidden="true" className="flex aspect-video items-center justify-center text-2xl font-extrabold" style={{ ...BG[t.id], fontFamily: BG[t.id].fontFamily ?? "'Jost', sans-serif" }}>why</span>
         <span className="block truncate bg-black/60 px-2 py-1.5 text-xs font-bold text-white">{t.name}</span>
       </button>
@@ -254,7 +254,7 @@ export const LyricSyncControl: React.FC<LyricSyncControlProps> = ({
 }) => {
   const btn =
     tone === 'dark'
-      ? 'bg-white/[0.07] text-white hover:bg-white/[0.16] focus-visible:outline-[#ffd60a]'
+      ? 'bg-white/[0.07] text-white hover:bg-white/[0.16] focus-visible:outline-[#c084fc]'
       : 'bg-black/[0.08] text-[#141310] hover:bg-black/[0.16] focus-visible:outline-[#141310]';
   const nudge = (delta: number) =>
     onChange(Math.max(-3000, Math.min(3000, Math.round((offsetMs + delta) / 100) * 100)));

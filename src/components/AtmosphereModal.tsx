@@ -21,19 +21,19 @@ const LAYERS = [
     id: 'rainLevel' as const,
     label: 'Soft rain',
     hint: '~1100Hz filtered noise',
-    icon: <Droplets className="h-4 w-4 text-[#ffd60a]" />,
+    icon: <Droplets className="h-4 w-4 text-[#c084fc]" />,
   },
   {
     id: 'vinylLevel' as const,
     label: 'Vinyl crackle',
     hint: '~1600Hz warm hiss',
-    icon: <Disc className="h-4 w-4 text-[#ffd60a]" />,
+    icon: <Disc className="h-4 w-4 text-[#c084fc]" />,
   },
   {
     id: 'hearthLevel' as const,
     label: 'Hearth rumble',
     hint: '~280Hz low warmth',
-    icon: <Flame className="h-4 w-4 text-[#ffd60a]" />,
+    icon: <Flame className="h-4 w-4 text-[#c084fc]" />,
   },
 ];
 
@@ -57,7 +57,7 @@ export const AtmosphereModal: React.FC<AtmosphereModalProps> = ({
     >
       <div className="space-y-2">
         <h3 className="flex items-center gap-2 text-sm font-bold text-white">
-          <AudioLines className="h-4 w-4 text-[#ffd60a]" />
+          <AudioLines className="h-4 w-4 text-[#c084fc]" />
           <span>Background layers</span>
         </h3>
 
@@ -83,7 +83,7 @@ export const AtmosphereModal: React.FC<AtmosphereModalProps> = ({
                   step={0.02}
                   value={ambient[layer.id]}
                   onChange={(e) => update({ [layer.id]: Number(e.target.value) })}
-                  className="flex-1 cursor-pointer accent-[#ffd60a]"
+                  className="flex-1 cursor-pointer accent-[#c084fc]"
                 />
                 <span className="w-10 text-right text-xs text-[#b3b3b3]">
                   {Math.round(ambient[layer.id] * 100)}%

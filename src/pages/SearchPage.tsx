@@ -111,7 +111,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
                   type="button"
                   onClick={() => onChangeScope(tab.id)}
                   aria-pressed={active}
-                  className={`cursor-pointer rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                  className={`cursor-pointer rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
                     active
                       ? 'bg-white text-black'
                       : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
@@ -140,7 +140,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               key={mod}
               type="button"
               onClick={() => applyVersionModifier(mod)}
-              className="cursor-pointer rounded-full bg-white/[0.07] px-3.5 py-1.5 text-sm font-medium text-white capitalize transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+              className="cursor-pointer rounded-full bg-white/[0.07] px-3.5 py-1.5 text-sm font-medium text-white capitalize transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-[#c084fc]"
             >
               + {mod}
             </button>
@@ -221,7 +221,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
                       e.stopPropagation();
                       onPlayPlaylist(pl);
                     }}
-                    className="sp-card-play absolute right-2 bottom-2 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#ffe14d] focus-visible:outline-2 focus-visible:outline-white"
+                    className="sp-card-play absolute right-2 bottom-2 inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#c084fc] text-black shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#d8b4fe] focus-visible:outline-2 focus-visible:outline-white"
                   >
                     <Play className="ml-0.5 h-5 w-5 fill-current" />
                   </motion.button>

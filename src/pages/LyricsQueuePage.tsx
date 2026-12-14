@@ -65,9 +65,9 @@ const QueueIconBtn: React.FC<{
     title={title}
     aria-pressed={active}
     onClick={onClick}
-    className={`relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+    className={`relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
       active
-        ? 'text-[#ffd60a]'
+        ? 'text-[#c084fc]'
         : 'text-[#b3b3b3] hover:bg-white/[0.08] hover:text-white'
     }`}
   >
@@ -75,7 +75,7 @@ const QueueIconBtn: React.FC<{
     {active && (
       <span
         aria-hidden="true"
-        className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#ffd60a]"
+        className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#c084fc]"
       />
     )}
   </button>
@@ -129,7 +129,7 @@ export const LyricsQueuePage: React.FC<LyricsQueuePageProps> = ({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#ffd60a] uppercase">
+                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#c084fc] uppercase">
                     <Mic2 className="h-3.5 w-3.5" />
                     <span>{syncedLines.length > 0 ? 'Synced lyrics' : 'Lyrics'}</span>
                   </div>
@@ -152,7 +152,7 @@ export const LyricsQueuePage: React.FC<LyricsQueuePageProps> = ({
                     aria-label="Open fullscreen lyrics"
                     title="Fullscreen lyrics"
                     onClick={onOpenFocus}
-                    className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+                    className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white transition-colors hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc]"
                   >
                     <Maximize2 className="h-5 w-5" />
                   </button>
@@ -163,7 +163,7 @@ export const LyricsQueuePage: React.FC<LyricsQueuePageProps> = ({
                   whileTap={{ scale: 0.95 }}
                   aria-label={isPlaying ? 'Pause' : 'Play'}
                   onClick={onTogglePlay}
-                  className="inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+                  className="inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#c084fc] text-black shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc]"
                 >
                   {isPlaying ? (
                     <Pause className="h-5 w-5 fill-current" />
@@ -307,7 +307,7 @@ export const LyricsQueuePage: React.FC<LyricsQueuePageProps> = ({
                     <div className="min-w-0">
                       <div
                         className={`truncate text-sm font-medium ${
-                          isCurrent ? 'text-[#ffd60a]' : 'text-white'
+                          isCurrent ? 'text-[#c084fc]' : 'text-white'
                         }`}
                       >
                         {t.name}

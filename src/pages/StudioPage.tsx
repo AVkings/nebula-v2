@@ -45,17 +45,17 @@ const LAYERS: Array<{
   {
     id: 'rainLevel',
     label: 'Rain (~1100Hz)',
-    icon: <Droplets className="h-4 w-4 text-[#ffd60a]" />,
+    icon: <Droplets className="h-4 w-4 text-[#c084fc]" />,
   },
   {
     id: 'vinylLevel',
     label: 'Vinyl (~1600Hz)',
-    icon: <Disc className="h-4 w-4 text-[#ffd60a]" />,
+    icon: <Disc className="h-4 w-4 text-[#c084fc]" />,
   },
   {
     id: 'hearthLevel',
     label: 'Hearth (~280Hz)',
-    icon: <Flame className="h-4 w-4 text-[#ffd60a]" />,
+    icon: <Flame className="h-4 w-4 text-[#c084fc]" />,
   },
 ];
 
@@ -90,7 +90,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
         <CloudCard className="space-y-5 p-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.10] text-[#ffd60a]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.10] text-[#c084fc]">
                 {hasActiveAd ? (
                   <Shield className="h-5 w-5" />
                 ) : (
@@ -164,7 +164,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                 type="checkbox"
                 checked={muteWhileManualWaiting}
                 onChange={(e) => onToggleMuteManual(e.target.checked)}
-                className="h-4 w-4 accent-[#ffd60a]"
+                className="h-4 w-4 accent-[#c084fc]"
               />
               <span className="text-xs font-medium text-white">
                 Mute ad audio while waiting for Skip Ad
@@ -201,7 +201,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
         {/* Ambience panel */}
         <CloudCard className="space-y-5 p-6">
           <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-            <AudioLines className="h-5 w-5 text-[#ffd60a]" />
+            <AudioLines className="h-5 w-5 text-[#c084fc]" />
             <span>Ambience &amp; Web Audio Mixer</span>
           </h2>
 
@@ -223,7 +223,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                     onChange={(e) =>
                       updateAmbient({ [layer.id]: Number(e.target.value) })
                     }
-                    className="flex-1 cursor-pointer accent-[#ffd60a]"
+                    className="flex-1 cursor-pointer accent-[#c084fc]"
                   />
                   <span className="w-9 text-right text-xs text-[#b3b3b3]">
                     {Math.round(ambient[layer.id] * 100)}%

@@ -82,6 +82,25 @@ export const VIBE_DISPLAY_NAMES: Record<TasteVibe, string> = {
   'acoustic-calm': 'Acoustic / Piano',
 };
 
+/**
+ * Recency decay: taste earned three weeks ago counts less than taste earned
+ * today, so the mix follows the current mood instead of the whole history.
+ */
+function recencyFactor(updatedAt: number): number {
+  const days = Math.max(0, (Date.now() - updatedAt) / 86400000);
+  return 0.6 + 0.4 * Math.exp(-days / 12);
+}
+
+/** Time-of-day taste: mornings lean calm, evenings lean loud. */
+export function timeOfDayVibes(now = new Date()): TasteVibe[] {
+  const hour = now.getHours();
+  if (hour < 6) return ['lofi-chill', 'acoustic-calm', 'electronic-dance'];
+  if (hour < 12) return ['acoustic-calm', 'lofi-chill', 'pop-upbeat'];
+  if (hour < 17) return ['pop-upbeat', 'rock-indie', 'electronic-dance'];
+  if (hour < 21) return ['hiphop-beat', 'rock-indie', 'electronic-dance'];
+  return ['lofi-chill', 'electronic-dance', 'hiphop-beat'];
+}
+
 export function createDefaultTasteProfile(): UserTasteProfile {
   return {
     artistWeights: {},
@@ -361,6 +380,20 @@ export function buildDiscoveryQueries(
     VIBE_QUERY_MAP[exploreVibe as TasteVibe] ?? VIBE_QUERY_MAP['pop-upbeat'];
   pushUnique(explorePool[Math.floor(Date.now() / 120000) % explorePool.length]);
 
+  // 6. Words the listener keeps liking (title/album keywords) become queries.
+  const topKeywords = Object.entries(profile.keywordWeights)
+    .filter(([, score]) => score > 1)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([kw]) => kw);
+  if (topKeywords.length > 0) {
+    pushUnique(`${topKeywords.join(' ')} songs`);
+  }
+
+  // 7. One query keyed to the current time of day.
+  const dayPool = VIBE_QUERY_MAP[timeOfDayVibes()[0]];
+  pushUnique(dayPool[new Date().getHours() % dayPool.length]);
+
   return queries.slice(0, 4);
 }
 
@@ -377,12 +410,20 @@ export function scoreTrackForUser(
   const vibe = detectTrackVibe(track);
   const keywords = extractTasteKeywords(track);
 
-  // Artist & vibe learned affinity
-  score += (profile.artistWeights[primaryArtist] ?? 0) * 2.1;
-  score += (profile.vibeWeights[vibe] ?? 0) * 1.7;
+  // Artist & vibe learned affinity, decayed so stale taste fades out.
+  const decay = recencyFactor(profile.updatedAt);
+  score += (profile.artistWeights[primaryArtist] ?? 0) * 2.1 * decay;
+  score += (profile.vibeWeights[vibe] ?? 0) * 1.7 * decay;
   for (const kw of keywords) {
-    score += (profile.keywordWeights[kw] ?? 0) * 0.85;
+    score += (profile.keywordWeights[kw] ?? 0) * 0.85 * decay;
   }
+
+  // Time-of-day fit: small nudge, never enough to override real taste.
+  const hourRank = timeOfDayVibes().indexOf(vibe);
+  if (hourRank !== -1) score += [4.5, 2.5, 1][hourRank] ?? 0;
+
+  // Novelty bonus for songs this listener has never started.
+  if (!profile.trackStats[track.id]) score += 2.5;
 
   // Track-level engagement history
   const stat = profile.trackStats[track.id];
@@ -392,6 +433,8 @@ export function scoreTrackForUser(
     if (stat.earlySkips > stat.fullListens) {
       score -= 16;
     }
+    // Never pick the same song twice inside 90 seconds by itself.
+    if (stat.lastPlayedAt && Date.now() - stat.lastPlayedAt < 90000) score -= 20;
   }
 
   // Favorites boost (mild if recently played so favorites don't hog slots back-to-back)
@@ -462,17 +505,28 @@ export function rankRecommendedTracks(
     }))
     .sort((a, b) => b.score - a.score);
 
-  // Enforce artist diversity (max 2 songs per artist in recommendation shelf)
+  // Artist diversity: one song per artist first, then a second pass fills the
+  // shelf. A single prolific artist can no longer take over the list.
   const result: SpotifyTrack[] = [];
+  const picked = new Set<string>();
   const artistCounts: Record<string, number> = {};
-  for (const item of scored) {
-    const artistKey = (item.track.artists[0] || 'unknown').trim().toLowerCase();
-    const count = artistCounts[artistKey] ?? 0;
-    if (count >= 2 && scored.length > limit) continue;
-    artistCounts[artistKey] = count + 1;
-    result.push(item.track);
-    if (result.length >= limit) break;
-  }
+
+  const pass = (cap: number) => {
+    for (const item of scored) {
+      if (result.length >= limit) return;
+      if (picked.has(item.track.id)) continue;
+      const artistKey = (item.track.artists[0] || 'unknown').trim().toLowerCase();
+      const count = artistCounts[artistKey] ?? 0;
+      if (count >= cap) continue;
+      artistCounts[artistKey] = count + 1;
+      picked.add(item.track.id);
+      result.push(item.track);
+    }
+  };
+
+  pass(1);
+  if (result.length < limit) pass(2);
+  if (result.length < limit) pass(3);
 
   return result;
 }
@@ -519,6 +573,10 @@ export function getTasteSummaryLabel(profile: UserTasteProfile): string {
   } else if (fullCount > 0 || skipCount > 0) {
     parts.push(`${fullCount} full listens · ${skipCount} skips tracked`);
   }
+  const topKeyword = Object.entries(profile.keywordWeights)
+    .filter(([, score]) => score > 1)
+    .sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (topKeyword) parts.push(`hearing ${topKeyword}`);
 
   return parts.join(' · ');
 }

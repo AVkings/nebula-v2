@@ -74,7 +74,7 @@ const SliderBar: React.FC<{
     <div className={`group/bar relative flex h-4 items-center ${className}`}>
       <div className="relative h-1 w-full rounded-full bg-white/[0.14]">
         <div
-          className="h-full rounded-full bg-[#ffd60a]"
+          className="h-full rounded-full bg-[#c084fc]"
           style={{ width: `${pct}%` }}
         />
         <div
@@ -111,15 +111,15 @@ const IconBtn: React.FC<{
     title={title ?? label}
     aria-pressed={active}
     onClick={onClick}
-    className={`relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
-      active ? 'text-[#ffd60a]' : 'text-[#b3b3b3] hover:text-white'
+    className={`relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
+      active ? 'text-[#c084fc]' : 'text-[#b3b3b3] hover:text-white'
     } ${className}`}
   >
     {children}
     {active && (
       <span
         aria-hidden="true"
-        className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#ffd60a]"
+        className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#c084fc]"
       />
     )}
   </button>
@@ -154,6 +154,10 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
 }) => {
   const safeDuration = Math.max(1000, durationMs || track?.durationMs || 180000);
   const viaSpotifyConnect = playbackSourceLabel.includes('Spotify Connect');
+  const progressPct = Math.min(
+    100,
+    Math.max(0, (Math.min(progressMs, safeDuration) / safeDuration) * 100),
+  );
 
   return (
     <AnimatePresence>
@@ -173,7 +177,7 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 8 }}
                 transition={CLOUD_SPRING}
-                className="mb-2 flex w-full max-w-4xl items-center justify-between gap-3 rounded-full bg-[#ffd60a] px-4 py-1.5 text-white shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
+                className="mb-2 flex w-full max-w-4xl items-center justify-between gap-3 rounded-full bg-[#c084fc] px-4 py-1.5 text-white shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
               >
                 <div className="flex min-w-0 items-center gap-2 text-xs font-bold">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -194,7 +198,14 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
           </AnimatePresence>
 
           {/* Floating glass player */}
-          <div className="w-full max-w-5xl rounded-3xl border border-white/10 bg-[#131315]/80 shadow-[0_24px_64px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+          <div className="relative w-full max-w-5xl overflow-hidden rounded-3xl border border-white/10 bg-[#131315]/80 shadow-[0_24px_64px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+            {/* Progress hairline on the dock edge — the track line, always visible */}
+            <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-white/10">
+              <div
+                className="dock-progress h-full bg-[#c084fc]"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
             <div className="flex items-center gap-3 px-4 pt-3 sm:gap-4 sm:px-5">
               {/* Track info */}
               <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -203,7 +214,7 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
                   onClick={onOpenMusicCard}
                   aria-label="Open now playing view"
                   title="Open now playing view"
-                  className="relative shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  className="relative shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                 >
                   {track.albumArt ? (
                     <img
@@ -247,7 +258,7 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
                   </div>
                   <div
                     className={`mt-0.5 truncate text-[11px] font-medium ${
-                      viaSpotifyConnect ? 'text-[#ffd60a]' : 'text-[#727272]'
+                      viaSpotifyConnect ? 'text-[#c084fc]' : 'text-[#727272]'
                     }`}
                     title={viaSpotifyConnect ? 'Playing on your Spotify account' : 'Nebula · High quality'}
                   >
@@ -262,7 +273,7 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
                   aria-label={isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
                   title={isLiked ? 'Remove from Liked Songs' : 'Add to Liked Songs'}
                   onClick={() => onToggleLike(track)}
-                  className="ml-1 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                  className="ml-1 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                 >
                   <motion.span
                     key={isLiked ? 'liked' : 'unliked'}
@@ -274,7 +285,7 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
                     <Heart
                       className={`h-5 w-5 transition-colors ${
                         isLiked
-                          ? 'fill-[#ffd60a] text-[#ffd60a]'
+                          ? 'fill-[#c084fc] text-[#c084fc]'
                           : 'text-[#b3b3b3] hover:text-white'
                       }`}
                     />
@@ -310,7 +321,7 @@ export const CloudPlayerDock: React.FC<CloudPlayerDockProps> = ({
                   transition={CLOUD_SPRING}
                   aria-label={isPlaying ? 'Pause' : 'Play'}
                   onClick={onTogglePlay}
-                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_10px_28px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#c084fc] text-black shadow-[0_10px_28px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc]"
                 >
                   {isPlaying ? (
                     <Pause className="h-5 w-5 fill-current" />

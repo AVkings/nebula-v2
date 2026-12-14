@@ -120,7 +120,7 @@ const GreenPlayButton: React.FC<{
     whileTap={{ scale: 0.94 }}
     aria-label={label}
     onClick={onClick}
-    className={`sp-card-play inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#ffe14d] focus-visible:outline-2 focus-visible:outline-white ${className}`}
+    className={`sp-card-play inline-flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#c084fc] text-black shadow-[0_8px_16px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#d8b4fe] focus-visible:outline-2 focus-visible:outline-white ${className}`}
   >
     <Play className="ml-0.5 h-5 w-5 fill-current" />
   </motion.button>
@@ -224,12 +224,13 @@ export const HomePage: React.FC<HomePageProps> = ({
   return (
     <div className="space-y-10">
       {/* Greeting + quick picks */}
-      <section>
+      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035] p-5 sm:p-6">
+        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-[#c084fc]" />
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-[32px] leading-tight font-bold text-white">
             {getTimeGreeting()}
             {displayName ? (
-              <span className="text-[#ffd60a]">
+              <span className="text-[#c084fc]">
                 , {displayName.split(' ')[0]}
               </span>
             ) : null}
@@ -251,20 +252,20 @@ export const HomePage: React.FC<HomePageProps> = ({
         {weekEntries.length > 0 && (
           <div className="mb-5 flex flex-wrap gap-2" aria-label="Your orbit stats this week">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-sm text-[#b3b3b3] backdrop-blur-md">
-              <Activity className="h-4 w-4 text-[#ffd60a]" />
+              <Activity className="h-4 w-4 text-[#c084fc]" />
               <span>
                 <b className="text-white">{weekMinutes} min</b> listened this week
               </span>
             </span>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-sm text-[#b3b3b3] backdrop-blur-md">
-              <Clock3 className="h-4 w-4 text-[#ffd60a]" />
+              <Clock3 className="h-4 w-4 text-[#c084fc]" />
               <span>
                 <b className="text-white">{weekEntries.length}</b> plays in orbit
               </span>
             </span>
             {topArtistOfWeek && (
               <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1.5 text-sm text-[#b3b3b3] backdrop-blur-md">
-                <Trophy className="h-4 w-4 text-[#ffd60a]" />
+                <Trophy className="h-4 w-4 text-[#c084fc]" />
                 <span>
                   Top artist · <b className="text-white">{topArtistOfWeek}</b>
                 </span>
@@ -286,7 +287,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 aria-pressed={chip.active}
                 className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-bold transition-colors ${
                   chip.active
-                    ? 'bg-[#ffd60a] text-black hover:bg-[#ffe14d]'
+                    ? 'bg-[#c084fc] text-black hover:bg-[#d8b4fe]'
                     : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
                 }`}
               >
@@ -314,7 +315,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, delay: idx * 0.03 }}
               onClick={() => onOpenPlaylist(pl.id, pl.sourceKind)}
-              className="group flex h-16 cursor-pointer items-center gap-3 overflow-hidden rounded bg-white/[0.08] pr-2 transition-colors hover:bg-white/[0.16]"
+              className="group flex h-16 cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-white/5 bg-white/[0.06] pr-2 transition-colors hover:bg-white/[0.14]"
             >
               {pl.imageUrl ? (
                 <img
@@ -503,7 +504,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 title="Automatically queue fresh related songs and adapt away from early skips"
                 className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
                   smartRadioEnabled
-                    ? 'bg-[#ffd60a] text-black hover:bg-[#ffe14d]'
+                    ? 'bg-[#c084fc] text-black hover:bg-[#d8b4fe]'
                     : 'border border-[#727272] text-white hover:border-white'
                 }`}
               >

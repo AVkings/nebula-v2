@@ -60,7 +60,7 @@ const RowAction: React.FC<{
     title={title}
     aria-label={label}
     onClick={onClick}
-    className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+    className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
       danger
         ? 'text-[#b3b3b3] hover:text-[#f3727f]'
         : 'text-[#b3b3b3] hover:text-white'
@@ -192,7 +192,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                 <div className="min-w-0">
                   <div
                     className={`truncate text-base font-medium ${
-                      isCurrent ? 'text-[#ffd60a]' : 'text-white'
+                      isCurrent ? 'text-[#c084fc]' : 'text-white'
                     }`}
                   >
                     {track.name}
@@ -217,7 +217,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                         <span className="mx-1.5" aria-hidden="true">
                           ·
                         </span>
-                        <span className="text-[#ffd60a]">
+                        <span className="text-[#c084fc]">
                           {cleanSourceTag(track.sourceTag)}
                         </span>
                       </>
@@ -306,7 +306,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                     e.stopPropagation();
                     onToggleLike(track);
                   }}
-                  className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+                  className={`inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
                     liked
                       ? 'opacity-100'
                       : 'opacity-0 max-sm:opacity-100 group-hover:opacity-100 focus-visible:opacity-100'
@@ -322,7 +322,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                     <Heart
                       className={`h-4 w-4 ${
                         liked
-                          ? 'fill-[#ffd60a] text-[#ffd60a]'
+                          ? 'fill-[#c084fc] text-[#c084fc]'
                           : 'text-[#b3b3b3] hover:text-white'
                       }`}
                     />
@@ -421,7 +421,7 @@ export const TrackListTable: React.FC<TrackListTableProps> = ({
                     />
                     <button
                       type="submit"
-                      className="shrink-0 cursor-pointer rounded-full bg-[#ffd60a] px-3 py-1.5 text-xs font-bold text-black transition-transform hover:scale-105"
+                      className="shrink-0 cursor-pointer rounded-full bg-[#c084fc] px-3 py-1.5 text-xs font-bold text-black transition-transform hover:scale-105"
                     >
                       Add
                     </button>

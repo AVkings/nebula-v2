@@ -858,7 +858,7 @@ export const CloudSkyBackground: React.FC<CloudSkyBackgroundProps> = ({
       <div
         className="absolute inset-0 transition-all duration-700"
         style={{
-          background: `linear-gradient(180deg, ${aromaProfile.fogVeilTop} 0%, ${aromaProfile.fogVeilBottom} 100%)`,
+          background: aromaProfile.fogVeilTop,
           opacity: Math.max(0.18, Math.min(1, fogTintAlpha * 2.4)),
           backdropFilter: fogBlurPx > 0 ? `blur(${fogBlurPx}px)` : undefined,
           WebkitBackdropFilter: fogBlurPx > 0 ? `blur(${fogBlurPx}px)` : undefined,

@@ -8,7 +8,17 @@ import type {
   SpotifyTrack,
   UserTasteProfile,
 } from '../types/nimbus';
+import { LYRIC_THEMES } from '../lyrics/lyricThemes';
 import { createDefaultTasteProfile } from '../utils/tasteAlgorithm';
+
+/** Bump when a stored preference field changes shape. */
+export const PREFERENCES_SCHEMA_VERSION = 2;
+
+// Older builds kept these three settings under their own keys. They are read
+// once here so an existing listener keeps their theme, sync offset and panel
+// state after this upgrade — then the preferences document owns them.
+const LEGACY_LYRIC_THEME_KEY = 'nebula_lyric_theme_v2';
+const LEGACY_LYRIC_OFFSET_KEY = 'nebula_lyric_offset_v1';
 
 export const PREFERENCES_STORAGE_KEY = 'cozyspin_preferences_v2';
 export const ACCOUNT_PROFILE_STORAGE_KEY = 'cozyspin_account_profile_v1';
@@ -43,11 +53,17 @@ export const DEFAULT_AMBIENT_CONFIG: AmbientConfig = {
 };
 
 export const DEFAULT_PREFERENCES: NimbusPreferences = {
+  schemaVersion: PREFERENCES_SCHEMA_VERSION,
   theme: 'cloud',
   adBlockerMode: 'auto',
   muteWhileManualWaiting: true,
   adsBlockedTotal: 0,
   ambient: DEFAULT_AMBIENT_CONFIG,
+  lyricTheme: 'code',
+  lyricOffsetMs: 0,
+  libraryOpen: true,
+  volume: 0.75,
+  autoCycleLyrics: false,
 };
 
 export const DEFAULT_ACCOUNT_PROFILE: AccountProfile = {
@@ -73,20 +89,71 @@ function safeWriteJson<T>(key: string, value: T): void {
   }
 }
 
+function readLegacyString(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function readLegacyNumber(key: string): number | null {
+  const raw = readLegacyString(key);
+  if (raw === null) return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function clampLyricOffset(ms: number): number {
+  return Math.max(-3000, Math.min(3000, Math.round(ms || 0)));
+}
+
+export function clampVolume(value: number): number {
+  return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0.75));
+}
+
+function isLyricTheme(value: unknown): value is NimbusPreferences['lyricTheme'] {
+  return LYRIC_THEMES.some((theme) => theme.id === value);
+}
+
+/**
+ * One versioned document for every user setting. Old standalone keys are
+ * migrated on read, so a returning listener keeps their theme and offsets.
+ */
 export function loadPreferences(): NimbusPreferences {
   const stored = safeReadJson<Partial<NimbusPreferences>>(PREFERENCES_STORAGE_KEY, {});
+  const legacyTheme = readLegacyString(LEGACY_LYRIC_THEME_KEY);
+  const legacyOffset = readLegacyNumber(LEGACY_LYRIC_OFFSET_KEY);
+
+  const lyricTheme = isLyricTheme(stored.lyricTheme)
+    ? stored.lyricTheme
+    : isLyricTheme(legacyTheme)
+      ? legacyTheme
+      : DEFAULT_PREFERENCES.lyricTheme;
+
   return {
     ...DEFAULT_PREFERENCES,
     ...stored,
+    schemaVersion: PREFERENCES_SCHEMA_VERSION,
     ambient: {
       ...DEFAULT_AMBIENT_CONFIG,
       ...(stored.ambient ?? {}),
     },
+    lyricTheme,
+    lyricOffsetMs: clampLyricOffset(stored.lyricOffsetMs ?? legacyOffset ?? 0),
+    libraryOpen: stored.libraryOpen ?? DEFAULT_PREFERENCES.libraryOpen,
+    volume: clampVolume(stored.volume ?? DEFAULT_PREFERENCES.volume),
+    autoCycleLyrics: Boolean(stored.autoCycleLyrics),
   };
 }
 
 export function savePreferences(prefs: NimbusPreferences): void {
-  safeWriteJson(PREFERENCES_STORAGE_KEY, prefs);
+  safeWriteJson(PREFERENCES_STORAGE_KEY, {
+    ...prefs,
+    schemaVersion: PREFERENCES_SCHEMA_VERSION,
+    lyricOffsetMs: clampLyricOffset(prefs.lyricOffsetMs),
+    volume: clampVolume(prefs.volume),
+  });
 }
 
 export function loadAccountProfile(): AccountProfile {

@@ -3,7 +3,7 @@
 /*
  * Nebula design system — flat ink-black + signal-yellow, no gradients.
  * Solid colors only: #0a0a0b base, frosted white/5 glass panels,
- * #ffd60a accent, Space Grotesk display type with Inter body text.
+ * #c084fc accent, Space Grotesk display type with Inter body text.
  */
 :root,
 [data-theme="cloud"],
@@ -13,10 +13,10 @@
 [data-time-aroma="afternoon"],
 [data-time-aroma="evening"],
 [data-time-aroma="night"] {
-  --bg-base: #05030d;
+  --bg-base: #07050f;
   --bg-surface: rgba(255, 255, 255, 0.04);
-  --accent: #ffd60a;
-  --accent-deep: #e6c200;
+  --accent: #c084fc;
+  --accent-deep: #a855f7;
   --text-primary: #ffffff;
   --text-secondary: #b3b3b3;
   --radius-card: 20px;
@@ -34,7 +34,7 @@
       'Noto Sans KR', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI',
       Roboto, Helvetica, Arial, sans-serif;
     color: #ffffff;
-    background: #05030d;
+    background: #07050f;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
@@ -67,7 +67,7 @@
   }
 
   ::selection {
-    background: #ffd60a;
+    background: #c084fc;
     color: #000000;
   }
 }
@@ -81,7 +81,7 @@
 }
 
 .text-brand-accent {
-  color: #ffd60a;
+  color: #c084fc;
 }
 
 /* Legacy "cloud" helpers — remapped to brNebula glass surfaces so every
@@ -528,19 +528,19 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 214, 10, 0.4);
+  background: rgba(192, 132, 252, 0.4);
   border-radius: 99px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 214, 10, 0.7);
+  background: rgba(192, 132, 252, 0.7);
   border: 3px solid transparent;
   background-clip: content-box;
 }
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 214, 10, 0.45) transparent;
+  scrollbar-color: rgba(192, 132, 252, 0.45) transparent;
 }
 
 /* Range inputs — violet thumb on hover */
@@ -569,7 +569,7 @@ input[type='range'].sp-range::-webkit-slider-thumb {
 input[type='range'].sp-range:hover::-webkit-slider-thumb,
 input[type='range'].sp-range:focus-visible::-webkit-slider-thumb {
   opacity: 1;
-  background: #ffd60a;
+  background: #c084fc;
 }
 input[type='range'].sp-range::-moz-range-track {
   height: 4px;
@@ -582,7 +582,7 @@ input[type='range'].sp-range::-moz-range-progress {
   background: #ffffff;
 }
 input[type='range'].sp-range:hover::-moz-range-progress {
-  background: #ffd60a;
+  background: #c084fc;
 }
 input[type='range'].sp-range::-moz-range-thumb {
   width: 12px;
@@ -594,7 +594,7 @@ input[type='range'].sp-range::-moz-range-thumb {
 }
 input[type='range'].sp-range:hover::-moz-range-thumb {
   opacity: 1;
-  background: #ffd60a;
+  background: #c084fc;
 }
 
 .lyric-mood-font * { font-family: var(--mood-font) !important; }
@@ -641,3 +641,24 @@ input[type='range'].sp-range:hover::-moz-range-thumb {
 @keyframes my-sc { to { translate: 0 -18%; } }
 @keyframes my-or { from { transform: rotate(var(--r)) rotateX(72deg) rotate(0); } to { transform: rotate(var(--r)) rotateX(72deg) rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { [class*="my-"] { animation: none !important; transition: none !important; } }
+
+/* --- Live Code lyric stage ---------------------------------------------- */
+.code-camera { transform-style: preserve-3d; will-change: transform; }
+.code-caret { animation: code-caret 1.05s steps(1, end) infinite; }
+.code-type { animation: code-type 0.42s steps(24, end) both; }
+.code-row-live { background: rgba(192, 132, 252, 0.07); box-shadow: inset 2px 0 0 #c084fc; }
+@keyframes code-caret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes code-type {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-caret, .code-type { animation: none !important; }
+  .code-camera { transition: none !important; }
+}
+
+/* Violet selection + panel hairline used by the dock progress edge */
+.dock-progress { transform-origin: left center; }

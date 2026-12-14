@@ -190,7 +190,7 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
               className="h-7 w-7 rounded-full object-cover"
             />
           ) : (
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#ffd60a] text-xs font-bold text-white">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#c084fc] text-xs font-bold text-white">
               {profile.displayName.slice(0, 1).toUpperCase()}
             </div>
           )}
@@ -198,12 +198,12 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
             {profile.displayName}
           </span>
           {isPremium ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#ffd60a] px-2 py-0.5 text-[10px] font-bold text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#c084fc] px-2 py-0.5 text-[10px] font-bold text-white">
               <Crown className="h-3 w-3" />
               Premium
             </span>
           ) : (
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#ffd60a]" />
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#c084fc]" />
           )}
         </motion.div>
 
@@ -282,7 +282,7 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
                 htmlFor="nebula-spotify-credential"
                 className="flex items-center gap-2 text-xs font-semibold text-white"
               >
-                <KeyRound className="h-3.5 w-3.5 text-[#ffd60a]" />
+                <KeyRound className="h-3.5 w-3.5 text-[#c084fc]" />
                 <span>Spotify Access Token (BQ...) or sp_dc Cookie</span>
               </label>
               <textarea
@@ -293,21 +293,21 @@ export const SpotifyConnectButton: React.FC<SpotifyConnectButtonProps> = ({
                 spellCheck={false}
                 autoComplete="off"
                 placeholder="Paste Bearer BQ... token, JSON snippet, or sp_dc=... cookie"
-                className="w-full resize-none rounded-lg border border-white/10 bg-[#1a1a24] px-4 py-3 font-mono text-xs text-white shadow-inner placeholder:text-[#727272] focus:border-[#ffd60a] focus:outline-none"
+                className="w-full resize-none rounded-lg border border-white/10 bg-[#1a1a24] px-4 py-3 font-mono text-xs text-white shadow-inner placeholder:text-[#727272] focus:border-[#c084fc] focus:outline-none"
               />
             </div>
 
             <div className="space-y-2 rounded-lg border border-white/10 bg-white/[0.04] p-4 text-xs leading-relaxed text-[#b3b3b3]">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                  <Cookie className="h-3.5 w-3.5 text-[#ffd60a]" />
+                  <Cookie className="h-3.5 w-3.5 text-[#c084fc]" />
                   <span>How to copy your Spotify session token</span>
                 </span>
                 <a
                   href="https://open.spotify.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-[#ffd60a] hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-[#c084fc] hover:underline"
                 >
                   <span>Open Spotify</span>
                   <ExternalLink className="h-3 w-3" />

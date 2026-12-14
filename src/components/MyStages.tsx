@@ -1,5 +1,6 @@
 import React from 'react';
 import { passageWindow } from '../lyrics/passages';
+import { CodeStage } from './CodeStage';
 
 const VISIT = Math.floor(Math.random() * 1e5); // new passages on every visit
 type P = { words: string[]; i: number; line: number; hindi: boolean; latin: boolean };
@@ -34,7 +35,7 @@ export const MINE: Partial<Record<string, (p: P) => React.ReactElement>> = {
   ),
   paper: ({ words, i, line, latin }) => (
     <div className={base} style={{ background: '#6b4f3a', color: '#2b2118', perspective: 1200 }}>
-      <div key={line} className="my-turn flex h-[84%] w-[90%] origin-left items-center justify-center rounded-r-xl px-6 shadow-2xl" style={{ background: 'repeating-linear-gradient(#fbf5e6 0 33px,#b9d3e6 33px 34px)', borderLeft: '10px double #c9a27a' }}>
+      <div key={line} className="my-turn flex h-[84%] w-[90%] origin-left items-center justify-center rounded-r-xl bg-[#fbf5e6] px-6 shadow-2xl" style={{ borderLeft: '10px double #c9a27a' }}>
         <p style={{ fontSize: s(8), fontFamily: latin ? 'cursive' : undefined }}>{words.slice(0, i + 1).map((w, k) => <span key={k} className="my-write mx-1 inline-block">{w}</span>)}</p>
       </div>
     </div>
@@ -51,7 +52,7 @@ export const MINE: Partial<Record<string, (p: P) => React.ReactElement>> = {
     );
   },
   romance: ({ words, i, latin }) => (
-    <div className={base} style={{ background: 'radial-gradient(circle at 50% 110%,#ff9a8b,#7a1f4d 55%,#25082a)', color: '#ffe9ee' }}>
+    <div className={base} style={{ background: '#3a1622', color: '#ffe9ee' }}>
       {Array.from({ length: 12 }, (_, k) => <span key={k} aria-hidden="true" className="my-rise absolute bottom-[-10%]" style={{ left: `${rnd(k) * 100}%`, fontSize: s(3 + rnd(k + 3) * 5), animationDelay: `-${k * 0.8}s` }}>♥</span>)}
       <p className="italic" style={{ fontSize: s(9), fontFamily: latin ? "'Playfair Display', serif" : undefined }}><Line words={words} i={i} hot={{ color: '#ffd1dc', textShadow: '0 0 18px #ff5c8a', transform: 'scale(1.12)' }} /></p>
     </div>
@@ -72,7 +73,7 @@ export const MINE: Partial<Record<string, (p: P) => React.ReactElement>> = {
       <div className={base} style={{ background: '#f4ecdc', color: '#33291d', fontFamily: latin ? "'Playfair Display', serif" : undefined }}>
         <div key={line} className="my-write leading-relaxed font-normal" style={{ fontSize: s(4.6) }}>
           <p className="opacity-40">{t[0]} {t[1]}</p>
-          <p className="my-2 font-bold" style={{ fontSize: '1.4em' }}><Line words={words} i={i} hot={{ background: 'linear-gradient(transparent 55%,#ffd23f 55%)' }} /></p>
+          <p className="my-2 font-bold" style={{ fontSize: '1.4em' }}><Line words={words} i={i} hot={{ background: '#ffd23f', color: '#33291d', padding: '0 .1em' }} /></p>
           <p className="opacity-40">{t[2]} {t[3]}</p>
         </div>
       </div>
@@ -88,7 +89,7 @@ export const MINE: Partial<Record<string, (p: P) => React.ReactElement>> = {
     const side = [[-36, 0], [36, 0], [0, -34], [0, 34]][Math.floor(rnd(i + 2) * 4)];
     return (
       <div className={base} style={{ background: '#030305', color: '#fff', perspective: 800 }}>
-        <div aria-hidden="true" className="absolute aspect-square rounded-full" style={{ width: s(52), background: 'radial-gradient(circle at 32% 26%,#ffffff66,#ffffff0d 22%,#0b0d18 55%,#000 72%,#5a6cff66)', boxShadow: '0 0 60px #5a6cff55' }} />
+        <div aria-hidden="true" className="absolute aspect-square rounded-full border border-[#5a6cff] bg-[#141826]" style={{ width: s(52), boxShadow: '0 0 40px #5a6cff55' }} />
         {[0, 60, 120].map((r) => <span key={r} aria-hidden="true" className="my-orbit absolute aspect-square rounded-full border border-white/20" style={{ width: s(64), ['--r' as string]: `${r}deg` }} />)}
         <p key={i} className="my-spin3d relative" style={{ fontSize: s(10) }}>{words[i]}</p>
         <p key={`n${i}`} className="my-pop absolute opacity-55" style={{ fontSize: s(5), translate: `${side[0]}cqw ${side[1]}cqh`, rotate: `y ${-side[0]}deg` }}>{words[i + 1]}</p>
@@ -102,5 +103,8 @@ export const MINE: Partial<Record<string, (p: P) => React.ReactElement>> = {
       </svg>
       <p className="absolute top-[12%] px-4" style={{ fontSize: s(9) }}><Line words={words} i={i} hot={{ transform: 'translateY(-0.25em) scale(1.15)' }} /></p>
     </div>
+  ),
+  code: ({ words, i, line, latin }) => (
+    <CodeStage words={words} i={i} line={line} latin={latin} />
   ),
 };

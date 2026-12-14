@@ -1,0 +1,12 @@
+{
+  "appId": "com.nebula.music",
+  "appName": "Nebula",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#07050f"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

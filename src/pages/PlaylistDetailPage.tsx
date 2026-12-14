@@ -70,9 +70,9 @@ const ActionPill: React.FC<{
   <button
     type="button"
     onClick={onClick}
-    className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#ffd60a] ${
+    className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#c084fc] ${
       active
-        ? 'bg-[#ffd60a] text-black hover:bg-[#ffe14d]'
+        ? 'bg-[#c084fc] text-black hover:bg-[#d8b4fe]'
         : danger
           ? 'text-[#b3b3b3] hover:text-[#f3727f]'
           : 'bg-white/[0.07] text-white hover:bg-white/[0.12]'
@@ -263,7 +263,7 @@ export const PlaylistDetailPage: React.FC<PlaylistDetailPageProps> = ({
                       setDraftTitle(title);
                       setEditingTitle(true);
                     }}
-                    className="cursor-pointer rounded-full p-2 text-[#b3b3b3] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#ffd60a]"
+                    className="cursor-pointer rounded-full p-2 text-[#b3b3b3] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#c084fc]"
                   >
                     <Edit3 className="h-5 w-5" />
                   </button>
@@ -308,7 +308,7 @@ export const PlaylistDetailPage: React.FC<PlaylistDetailPageProps> = ({
               onPlayAll(tracks, false);
             }
           }}
-          className="inline-flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#ffd60a] text-black shadow-lg transition-colors hover:bg-[#ffe14d] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a]"
+          className="inline-flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#c084fc] text-black shadow-lg transition-colors hover:bg-[#d8b4fe] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc]"
         >
           {currentInPlaylist && isPlaying ? (
             <Pause className="h-6 w-6 fill-current" />

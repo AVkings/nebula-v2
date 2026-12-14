@@ -23,7 +23,8 @@ export type LyricThemeId =
   | 'sphere'
   | 'mountain'
   | 'thread'
-  | 'anchorword';
+  | 'anchorword'
+  | 'code';
 
 export type AdBlockerMode = 'auto' | 'manual';
 
@@ -140,11 +141,23 @@ export interface CustomPlaylist {
 }
 
 export interface NimbusPreferences {
+  /** Bumped when stored fields change shape, so old saves migrate cleanly. */
+  schemaVersion: number;
   theme: ThemeId;
   adBlockerMode: AdBlockerMode;
   muteWhileManualWaiting: boolean;
   adsBlockedTotal: number;
   ambient: AmbientConfig;
+  /** Last chosen lyric stage — persisted with the rest of the settings. */
+  lyricTheme: LyricThemeId;
+  /** Fine sync correction in ms (clamped to ±3000). */
+  lyricOffsetMs: number;
+  /** Left icon-rail library panel is open. */
+  libraryOpen: boolean;
+  /** Last playback volume, 0..1. */
+  volume: number;
+  /** Rotate lyric themes automatically while a song plays. */
+  autoCycleLyrics: boolean;
 }
 
 export interface LyricWordTiming {

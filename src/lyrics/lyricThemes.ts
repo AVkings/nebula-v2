@@ -15,7 +15,7 @@ export const LYRIC_THEMES: LyricThemeDef[] = [
   { id: 'beam', name: 'Light Beam', swatch: '#0b1470' },
   { id: 'glow', name: 'Pink Glow', swatch: '#14080f' },
   { id: 'nebula', name: 'Comet Sky', swatch: '#2a1070' },
-  { id: 'sunset', name: 'Sunset Mesh', swatch: 'linear-gradient(135deg,#ff8a3d,#f0407a 45%,#3b4be0)' },
+  { id: 'sunset', name: 'Sunset Mesh', swatch: '#ee3f7d' },
   { id: 'soft', name: 'Lilac Line', swatch: '#d9dcff' },
   { id: 'retro', name: 'Retro Pop', swatch: '#f284a2' },
   { id: 'street', name: 'Street Cut', swatch: '#121011' },
@@ -30,6 +30,7 @@ export const LYRIC_THEMES: LyricThemeDef[] = [
   { id: 'mountain', name: 'Mountain Thread', swatch: '#10203d' },
   { id: 'thread', name: 'Living Thread', swatch: '#160b2e' },
   { id: 'anchorword', name: 'Still Word', swatch: '#101418' },
+  { id: 'code', name: 'Live Code', swatch: '#0b0e14' },
 ];
 
 export function getLyricTheme(id: LyricThemeId): LyricThemeDef {
@@ -45,7 +46,7 @@ export function loadLyricTheme(): LyricThemeId {
   } catch {
     // Ignore storage errors
   }
-  return 'royal';
+  return 'code';
 }
 
 export function saveLyricTheme(id: LyricThemeId): void {

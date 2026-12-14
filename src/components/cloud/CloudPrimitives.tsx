@@ -30,7 +30,7 @@ export const EqualizerWave: React.FC<{ active?: boolean; className?: string }> =
       {bars.map((bar, i) => (
         <motion.span
           key={i}
-          className="w-[3px] rounded-full bg-[#ffd60a]"
+          className="w-[3px] rounded-full bg-[#c084fc]"
           animate={active ? { height: bar.h } : { height: '35%' }}
           transition={
             active
@@ -67,7 +67,7 @@ export const CloudButton: React.FC<CloudButtonProps> = ({
 }) => {
   const variantStyles = {
     primary:
-      'bg-[#ffd60a] text-black font-bold border border-transparent shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:shadow-[0_10px_32px_rgba(0,0,0,0.45)]',
+      'bg-[#c084fc] text-black font-bold border border-transparent shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:shadow-[0_10px_32px_rgba(0,0,0,0.45)]',
     soft:
       shape === 'orb'
         ? 'bg-white/[0.07] text-white border border-white/10 backdrop-blur-md hover:bg-white/[0.14]'
@@ -98,7 +98,7 @@ export const CloudButton: React.FC<CloudButtonProps> = ({
       whileHover={disabled ? undefined : { scale: shape === 'orb' ? 1.06 : 1.03 }}
       whileTap={disabled ? undefined : { scale: 0.97 }}
       transition={CLOUD_SPRING}
-      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd60a] disabled:opacity-40 disabled:cursor-not-allowed rounded-full ${variantStyles} ${sizeStyles} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer select-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c084fc] disabled:opacity-40 disabled:cursor-not-allowed rounded-full ${variantStyles} ${sizeStyles} ${className}`}
       {...rest}
     >
       {children}
@@ -128,7 +128,7 @@ export const CloudInput: React.FC<CloudInputProps> = ({
 
   return (
     <div
-      className={`group relative flex items-center rounded-full border border-white/10 bg-white/[0.05] backdrop-blur-md transition-colors hover:border-white/25 focus-within:border-[#ffd60a] focus-within:bg-white/[0.08] ${containerClassName}`}
+      className={`group relative flex items-center rounded-full border border-white/10 bg-white/[0.05] backdrop-blur-md transition-colors hover:border-white/25 focus-within:border-[#c084fc] focus-within:bg-white/[0.08] ${containerClassName}`}
     >
       {icon && (
         <span className="pl-4 pr-1 text-[#a7a7a7] group-focus-within:text-white flex items-center shrink-0">
@@ -285,7 +285,7 @@ export const CloudToast: React.FC<{ message: string | null }> = ({ message }) =>
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 10, scale: 0.97 }}
           transition={CLOUD_SPRING}
-          className="pointer-events-none fixed bottom-36 left-1/2 z-[130] flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full bg-[#ffd60a] py-2.5 pr-5 pl-3.5 text-sm font-bold text-white shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:bottom-40"
+          className="pointer-events-none fixed bottom-36 left-1/2 z-[130] flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full bg-[#c084fc] py-2.5 pr-5 pl-3.5 text-sm font-bold text-white shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:bottom-40"
         >
           <CheckCircle2 className="h-4.5 w-4.5 shrink-0" />
           <span className="truncate">{message}</span>
